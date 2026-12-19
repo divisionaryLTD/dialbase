@@ -28,6 +28,9 @@ const FIELDS = [
 const UA = 'Mozilla/5.0 (compatible; DialbaseBot/1.0; +https://dialbase.com)'
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi
 const BAD_EMAIL = /\.(png|jpe?g|gif|svg|webp)$|example\.|sentry|wixpress|godaddy|domain\.com|yourdomain|email\.com$/i
+// Search only inside the UK (Great Britain and Northern Ireland, with Shetland).
+const UK_BOX = { rectangle: { low: { latitude: 49.8, longitude: -8.7 }, high: { latitude: 60.9, longitude: 1.8 } } }
+const isUK = (addr) => !addr || /(,\s*(UK|United Kingdom)\s*$)|\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i.test(addr)
 const POSTCODE_RE = /\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/i
 
 export default async function handler(req, res) {
@@ -60,8 +63,9 @@ export default async function handler(req, res) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': googleKey, 'X-Goog-FieldMask': FIELDS },
       body: JSON.stringify({
-        textQuery: location ? `${query} in ${location}` : query,
+        textQuery: `${query}${location ? ` in ${location}` : ''}, UK`,
         regionCode: 'GB', languageCode: 'en-GB', pageSize: 20,
+        locationRestriction: UK_BOX,
         ...(body.pageToken ? { pageToken: body.pageToken } : {}),
       }),
     })
@@ -69,7 +73,7 @@ export default async function handler(req, res) {
     if (!g.ok) return res.status(502).json({ error: `Google search failed: ${gj.error?.message || g.statusText}` })
 
     let results = (gj.places || [])
-      .filter((p) => p.businessStatus !== 'CLOSED_PERMANENTLY')
+      .filter((p) => p.businessStatus !== 'CLOSED_PERMANENTLY' && isUK(p.formattedAddress))
       .map(fromPlace)
 
     // 2. Each business's own website: email, possible contact name, text for the AI.

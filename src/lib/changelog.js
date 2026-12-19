@@ -2,6 +2,14 @@
 export const CHANGELOG = [
   {
     date: '2026-12-19',
+    title: 'AI Add record searches the UK only',
+    changes: [
+      'AI Add record now only searches inside the UK. Before, searches could return businesses in the USA.',
+      'Any result without a UK address is left out.',
+    ],
+  },
+  {
+    date: '2026-12-19',
     title: 'Records show how they were added',
     changes: [
       'Every new record now saves how it was added: Manually, AI Add record or CSV import. It\'s set once and editing the record doesn\'t change it.',
