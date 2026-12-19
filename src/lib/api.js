@@ -1,0 +1,455 @@
+// All data access goes through this file.
+// With Supabase keys set (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY) it uses Supabase.
+// Without them the app runs in demo mode, keeping data in this browser only.
+//
+// Everything is scoped to the current organisation: call api.setOrg(id) after sign-in.
+import { createClient } from '@supabase/supabase-js'
+import { QUEUE_STATUSES, JOINED_STATUSES, DEFAULT_SETTINGS, applyOutcome, districtOf, isDraft, isAnswered } from './constants.js'
+
+const url = import.meta.env.VITE_SUPABASE_URL
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY
+
+export const DEMO = !url || !key
+export const supabase = DEMO ? null : createClient(url, key)
+
+let ORG = null
+const needOrg = () => { if (!ORG) throw new Error('Choose an organisation first'); return ORG }
+
+const RECORD_FIELDS = ['business_name', 'contact_name', 'phone', 'email', 'postcode', 'areas',
+  'status', 'tps_checked', 'on_tps', 'consent', 'notes', 'next_call_at']
+
+function pick(obj) {
+  const out = {}
+  for (const k of RECORD_FIELDS) if (k in obj) out[k] = obj[k] === '' ? null : obj[k]
+  if ('business_name' in out && out.business_name === null) out.business_name = ''
+  if ('areas' in out) out.areas = cleanAreas(out.areas)
+  return out
+}
+
+export function cleanAreas(a) {
+  const list = Array.isArray(a) ? a : String(a || '').split(/[\s,;]+/)
+  return [...new Set(list.map((x) => x.trim().toUpperCase()).filter(Boolean))]
+}
+
+function check({ data, error }) {
+  if (error) throw new Error(error.message)
+  return data
+}
+
+// Supabase returns links as record_networks; the app uses record.networks.
+const fromRow = (r) => (r ? { ...r, networks: (r.record_networks || []).map((l) => ({ network_id: l.network_id, services: l.services || [] })), record_networks: undefined } : r)
+const REC_SELECT = '*, record_networks(network_id, services)'
+const netFromRow = (n) => ({ ...n, fields: (n.network_fields || []).sort((a, b) => a.sort - b.sort), network_fields: undefined })
+
+// ---------------------------------------------------------------- Supabase
+const remote = {
+  async session() { const { data } = await supabase.auth.getSession(); return data.session },
+  onAuth(cb) {
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => cb(s))
+    return () => data.subscription.unsubscribe()
+  },
+  async signIn(email, password) { check(await supabase.auth.signInWithPassword({ email, password })) },
+  async signUp(email, password) {
+    const d = check(await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } }))
+    return { needsConfirm: !d.session }
+  },
+  async magicLink(email) { check(await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin } })) },
+  async signOut() { await supabase.auth.signOut() },
+
+  // organisations
+  async listOrgs() { return check(await supabase.from('organisations').select('id, name').order('name')) },
+  async createOrg(name) { return check(await supabase.rpc('create_organisation', { org_name: name })) },
+  async renameOrg(id, name) { check(await supabase.from('organisations').update({ name }).eq('id', id)) },
+
+  // networks
+  async listNetworks() {
+    const rows = check(await supabase.from('networks').select('*, network_fields(*)').eq('org_id', needOrg()).order('name'))
+    return rows.map(netFromRow)
+  },
+  async saveNetwork(n) {
+    const org = needOrg()
+    const row = { name: n.name.trim(), services: n.services || [], target_areas: cleanAreas(n.target_areas) }
+    const saved = n.id
+      ? check(await supabase.from('networks').update(row).eq('id', n.id).select().single())
+      : check(await supabase.from('networks').insert({ ...row, org_id: org }).select().single())
+    if (n.fields) {
+      const keep = n.fields.filter((f) => f.id && !String(f.id).startsWith('new-')).map((f) => f.id)
+      let del = supabase.from('network_fields').delete().eq('network_id', saved.id)
+      if (keep.length) del = del.not('id', 'in', `(${keep.join(',')})`)
+      check(await del)
+      for (const [i, f] of n.fields.entries()) {
+        const fr = { network_id: saved.id, org_id: org, label: f.label.trim(), type: f.type, options: f.options || [],
+          ask_on_call: !!f.ask_on_call, required_to_verify: !!f.required_to_verify, sort: i }
+        if (keep.includes(f.id)) check(await supabase.from('network_fields').update(fr).eq('id', f.id))
+        else check(await supabase.from('network_fields').insert(fr))
+      }
+    }
+    return saved
+  },
+  async deleteNetwork(id) { check(await supabase.from('networks').delete().eq('id', id)) },
+  async getAnswers(recordId) {
+    const rows = check(await supabase.from('record_answers').select('field_id, value').eq('record_id', recordId))
+    return Object.fromEntries(rows.map((r) => [r.field_id, r.value]))
+  },
+  async saveAnswers(recordId, answers) {
+    const org = needOrg()
+    const set = Object.entries(answers).filter(([, v]) => isAnswered(v))
+    const clear = Object.entries(answers).filter(([, v]) => !isAnswered(v)).map(([k]) => k)
+    if (set.length) check(await supabase.from('record_answers').upsert(set.map(([field_id, value]) => ({ record_id: recordId, field_id, org_id: org, value, updated_at: new Date().toISOString() }))))
+    if (clear.length) check(await supabase.from('record_answers').delete().eq('record_id', recordId).in('field_id', clear))
+  },
+
+  // records
+  async listRecords({ search = '', status = '', district = '', networkId = '', draft = false, limit = 500 } = {}) {
+    let q = supabase.from('records')
+      .select(networkId ? '*, record_networks!inner(network_id, services)' : REC_SELECT)
+      .eq('org_id', needOrg()).order('updated_at', { ascending: false }).limit(limit)
+    if (networkId) q = q.eq('record_networks.network_id', networkId)
+    if (status) q = q.eq('status', status)
+    if (draft) q = q.eq('is_draft', true)
+    if (district) q = q.or(`district.eq.${district},areas.cs.{${district}}`)
+    const s = search.trim().replace(/[%,()]/g, ' ')
+    if (s) q = q.or(['business_name', 'contact_name', 'phone', 'email', 'postcode'].map((f) => `${f}.ilike.%${s}%`).join(','))
+    return check(await q).map(fromRow)
+  },
+  async getRecord(id) { return fromRow(check(await supabase.from('records').select(REC_SELECT).eq('id', id).single())) },
+  async findDuplicates(name, exceptId) {
+    const n = (name || '').trim()
+    if (n.length < 3) return []
+    let q = supabase.from('records').select('id, business_name, status').eq('org_id', needOrg()).ilike('business_name', n.replace(/[%_]/g, ''))
+    if (exceptId) q = q.neq('id', exceptId)
+    return check(await q.limit(5))
+  },
+  async createRecord(rec) {
+    const org = needOrg()
+    const row = check(await supabase.from('records').insert({ ...pick(rec), org_id: org }).select().single())
+    if (rec.networks?.length) await remote._setLinks(row.id, rec.networks)
+    return remote.getRecord(row.id)
+  },
+  async updateRecord(id, patch) {
+    check(await supabase.from('records').update(pick(patch)).eq('id', id))
+    if (patch.networks) await remote._setLinks(id, patch.networks)
+    return remote.getRecord(id)
+  },
+  async _setLinks(recordId, links) {
+    const org = needOrg()
+    check(await supabase.from('record_networks').delete().eq('record_id', recordId))
+    if (links.length) check(await supabase.from('record_networks').insert(links.map((l) => ({ record_id: recordId, network_id: l.network_id, services: l.services || [], org_id: org }))))
+  },
+  async deleteRecord(id) { check(await supabase.from('records').delete().eq('id', id)) },
+  async importRecords(rows, networkId) {
+    const org = needOrg()
+    let n = 0
+    for (let i = 0; i < rows.length; i += 500) {
+      const chunk = rows.slice(i, i + 500)
+      const inserted = check(await supabase.from('records').insert(chunk.map((r) => ({ ...pick(r), org_id: org }))).select('id'))
+      if (networkId) {
+        check(await supabase.from('record_networks').insert(inserted.map((r, j) => ({
+          record_id: r.id, network_id: networkId, org_id: org, services: chunk[j].services || [] }))))
+      }
+      n += chunk.length
+    }
+    return n
+  },
+
+  // calls
+  async listCalls(recordId) {
+    return check(await supabase.from('calls').select('*').eq('record_id', recordId).order('created_at', { ascending: false }))
+  },
+  async recentCalls(limit = 20) {
+    const rows = check(await supabase.from('calls').select('*, records(business_name, contact_name)').eq('org_id', needOrg()).order('created_at', { ascending: false }).limit(limit))
+    return rows.map((c) => ({ ...c, business_name: c.records?.business_name, contact_name: c.records?.contact_name }))
+  },
+  async logCall({ record_id, outcome, notes, callback_at }) {
+    check(await supabase.from('calls').insert({ org_id: needOrg(), record_id, outcome, notes: notes || null, callback_at: callback_at || null }))
+    return remote.getRecord(record_id)
+  },
+  async queue(skip = []) {
+    const now = new Date().toISOString()
+    const rows = check(await supabase.from('records').select(REC_SELECT)
+      .eq('org_id', needOrg()).in('status', QUEUE_STATUSES).eq('on_tps', false)
+      .or(`next_call_at.is.null,next_call_at.lte.${now}`)
+      .order('next_call_at', { ascending: true, nullsFirst: false })
+      .order('created_at', { ascending: true })
+      .limit(200))
+    return sortQueue(rows.map(fromRow)).filter((r) => !skip.includes(r.id))
+  },
+  async stats() {
+    const org = needOrg()
+    const start = new Date(); start.setHours(0, 0, 0, 0)
+    const [recs, today, nets] = await Promise.all([
+      supabase.from('records').select('id,business_name,contact_name,phone,email,status,district,postcode,areas,next_call_at,last_called_at,on_tps,updated_at,created_at,call_count,record_networks(network_id,services)').eq('org_id', org).limit(10000),
+      supabase.from('calls').select('outcome').eq('org_id', org).gte('created_at', start.toISOString()).limit(5000),
+      supabase.from('networks').select('*, network_fields(*)').eq('org_id', org).order('name'),
+    ])
+    return summarise(check(recs).map(fromRow), check(today), check(nets).map(netFromRow))
+  },
+
+  // settings
+  async getSettings() {
+    const d = check(await supabase.from('settings').select('*').eq('org_id', needOrg()).maybeSingle())
+    return d ? { ...DEFAULT_SETTINGS, ...d, call_window_start: d.call_window_start.slice(0, 5), call_window_end: d.call_window_end.slice(0, 5) } : { ...DEFAULT_SETTINGS }
+  },
+  async saveSettings(s) {
+    check(await supabase.from('settings').upsert({
+      org_id: needOrg(), call_window_start: s.call_window_start, call_window_end: s.call_window_end,
+      call_days: s.call_days, require_tps_check: s.require_tps_check,
+    }))
+  },
+}
+
+// ---------------------------------------------------------------- Demo (this browser only)
+const LS = 'dialbase-demo-v3'
+const load = () => { try { return JSON.parse(localStorage.getItem(LS)) || seed() } catch { return seed() } }
+// (demo data key bumped whenever the demo's shape changes)
+const save = (db) => { try { localStorage.setItem(LS, JSON.stringify(db)) } catch { /* storage off */ } }
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2))
+let mem = null
+const db = () => (mem ||= load())
+const commit = () => save(mem)
+const later = (v) => new Promise((r) => setTimeout(() => r(structuredClone(v)), 60))
+
+function seed() {
+  const now = Date.now()
+  let sort = 0
+  const f = (label, type, ask_on_call, required_to_verify, options = []) => ({ id: uid(), label, type, ask_on_call, required_to_verify, options, sort: sort++ })
+  const org = uid()
+  const net = { Plumbing: uid(), Heating: uid(), Electrical: uid() }
+  const networks = [
+    { id: net.Plumbing, org_id: org, name: 'Plumbing', services: ['Repairs', 'Leaks', 'Bathrooms', 'Emergency call-outs'], target_areas: ['PO18', 'PO19', 'PO20', 'TS10', 'TS12'],
+      fields: [
+        f('Which other work providers have you worked for?', 'company_list', true, true, ['Checkatrade', 'MyBuilder', 'Rated People', 'HomeServe', 'Aspect']),
+        f('Public liability insurance expiry', 'date', true, true),
+        f('Years trading', 'number', true, false),
+        f('Happy to take emergency call-outs?', 'yes_no', true, false),
+      ] },
+    { id: net.Heating, org_id: org, name: 'Heating', services: ['Boiler servicing', 'Boiler installs', 'Breakdowns'], target_areas: ['PO18', 'PO19', 'TS12'],
+      fields: [
+        f('Gas Safe registered?', 'yes_no', true, true),
+        f('Gas Safe number', 'text', true, true),
+        f('Which boiler brands are you accredited for?', 'choice', true, false, ['Worcester Bosch', 'Vaillant', 'Baxi', 'Ideal', 'Viessmann']),
+      ] },
+    { id: net.Electrical, org_id: org, name: 'Electrical', services: ['Fault finding', 'Rewires', 'EV chargers'], target_areas: ['PO19', 'TS6', 'TS10'],
+      fields: [
+        f('Registered with NICEIC or NAPIT?', 'choice', true, true, ['NICEIC', 'NAPIT', 'Neither']),
+        f('Public liability insurance expiry', 'date', true, true),
+      ] },
+  ]
+  const rows = [
+    ['Ace Plumbing & Heating', 'Dave Morris', '01243 555 010', 'PO19 1AB', 'new', [['Plumbing', ['Repairs', 'Leaks']], ['Heating', ['Boiler servicing']]], ['PO19', 'PO20']],
+    ['Brightside Electrical', 'Sarah Kent', '01243 555 011', 'PO19 7XY', 'new', [['Electrical', ['Fault finding']]], ['PO19']],
+    ['Coastline Roofing', 'Mark Hill', '01287 555 012', 'TS12 1AA', 'callback', [], ['TS12']],
+    ['Saltburn Locksmiths', 'Amy Shaw', '01287 555 013', 'TS12 2BB', 'interested', [], ['TS12']],
+    ['Harbour Plumbing', 'Tom Price', '01243 555 014', 'PO20 8QR', 'joined', [['Plumbing', ['Repairs', 'Bathrooms']]], ['PO20', 'PO19']],
+    ['North Yorks Drainage', 'Lisa Ward', '01642 555 015', 'TS10 3CD', 'new', [['Plumbing', ['Emergency call-outs']]], ['TS10']],
+    ['Downs Gas Services', 'Ben Cole', '01243 555 016', 'PO18 0AA', 'joined', [['Heating', ['Boiler servicing', 'Breakdowns']]], ['PO18', 'PO19']],
+    ['Redcar Handyman Co', 'Jo Bell', '01642 555 017', 'TS10 1EF', 'not_interested', [], ['TS10']],
+    ['Bosham Boilers', 'Ian Reed', '01243 555 018', 'PO18 8HL', 'new', [['Heating', ['Boiler installs']]], ['PO18']],
+    ['Teesside Electrics', 'Kay Lowe', '01642 555 019', 'TS6 7GH', 'callback', [['Electrical', ['Rewires', 'EV chargers']]], ['TS6', 'TS10']],
+  ]
+  return {
+    orgs: [{ id: org, name: 'Easy Repair Network' }],
+    answers: {},
+    settings: { [org]: { ...DEFAULT_SETTINGS } },
+    networks,
+    calls: [],
+    records: rows.map(([business_name, contact_name, phone, postcode, status, links, areas], i) => ({
+      id: uid(), org_id: org, business_name, contact_name, phone, email: i % 3 === 1 ? null : `${contact_name.split(' ')[0].toLowerCase()}@${business_name.toLowerCase().replace(/[^a-z]/g, '').slice(0, 14)}.co.uk`, postcode, district: districtOf(postcode), areas, status,
+      networks: links.map(([n, services]) => ({ network_id: net[n], services })),
+      tps_checked: status !== 'new', on_tps: false, consent: status === 'joined', notes: null,
+      next_call_at: status === 'callback' ? new Date(now - 3600000).toISOString() : null,
+      last_called_at: status === 'new' ? null : new Date(now - 86400000 * (i + 1)).toISOString(),
+      call_count: status === 'new' ? 0 : 1,
+      created_at: new Date(now - 86400000 * 10 + i * 1000).toISOString(),
+      updated_at: new Date(now - i * 3600000).toISOString(),
+    })),
+  }
+}
+
+const network = (id) => (id ? db().networks.find((n) => n.id === id) : null)
+const orgRecords = () => db().records.filter((r) => r.org_id === needOrg())
+
+const local = {
+  async session() { return sessionStorage.getItem('dialbase-demo-in') ? { user: { email: 'demo@dialbase.com' } } : null },
+  onAuth(cb) { local._cb = cb; return () => {} },
+  async signIn() { sessionStorage.setItem('dialbase-demo-in', '1'); local._cb?.({ user: { email: 'demo@dialbase.com' } }) },
+  async signUp() { await local.signIn(); return { needsConfirm: false } },
+  async magicLink() { await local.signIn() },
+  async signOut() { sessionStorage.removeItem('dialbase-demo-in'); local._cb?.(null) },
+
+  async listOrgs() { return later([...db().orgs].sort((a, b) => a.name.localeCompare(b.name))) },
+  async createOrg(name) {
+    const o = { id: uid(), name: name.trim() }
+    db().orgs.push(o); mem.settings[o.id] = { ...DEFAULT_SETTINGS }; commit(); return later(o)
+  },
+  async renameOrg(id, name) { db().orgs.find((o) => o.id === id).name = name; commit() },
+
+  async listNetworks() { return later(db().networks.filter((n) => n.org_id === needOrg()).sort((a, b) => a.name.localeCompare(b.name))) },
+  async getAnswers(recordId) { return later(db().answers[recordId] || {}) },
+  async saveAnswers(recordId, answers) {
+    const cur = { ...(db().answers[recordId] || {}) }
+    for (const [k, v] of Object.entries(answers)) { if (isAnswered(v)) cur[k] = v; else delete cur[k] }
+    mem.answers[recordId] = cur; commit()
+  },
+  async saveNetwork(n) {
+    const row = { name: n.name.trim(), services: n.services || [], target_areas: cleanAreas(n.target_areas),
+      fields: (n.fields || network(n.id)?.fields || []).map((f) => ({ ...f, id: String(f.id || '').startsWith('new-') || !f.id ? uid() : f.id, label: f.label.trim() })) }
+    const clash = db().networks.find((x) => x.org_id === needOrg() && x.name.toLowerCase() === row.name.toLowerCase() && x.id !== n.id)
+    if (clash) throw new Error('There is already a network with that name.')
+    if (n.id) { const x = db().networks.find((y) => y.id === n.id); Object.assign(x, row); commit(); return later(x) }
+    const x = { id: uid(), org_id: needOrg(), ...row }
+    db().networks.push(x); commit(); return later(x)
+  },
+  async deleteNetwork(id) {
+    mem.networks = db().networks.filter((n) => n.id !== id)
+    for (const r of mem.records) r.networks = (r.networks || []).filter((l) => l.network_id !== id)
+    commit()
+  },
+
+  async listRecords({ search = '', status = '', district = '', networkId = '', draft = false } = {}) {
+    const s = search.trim().toLowerCase()
+    return later(orgRecords()
+      .filter((r) => !draft || isDraft(r))
+      .filter((r) => (!status || r.status === status) && (!district || r.district === district || (r.areas || []).includes(district)))
+      .filter((r) => !networkId || (r.networks || []).some((l) => l.network_id === networkId))
+      .filter((r) => !s || ['business_name', 'contact_name', 'phone', 'email', 'postcode'].some((f) => (r[f] || '').toLowerCase().includes(s)))
+      .sort((a, b) => b.updated_at.localeCompare(a.updated_at)))
+  },
+  async getRecord(id) {
+    const r = db().records.find((x) => x.id === id && x.org_id === needOrg())
+    if (!r) throw new Error('Record not found')
+    return later(r)
+  },
+  async findDuplicates(name, exceptId) {
+    const n = (name || '').trim().toLowerCase()
+    if (n.length < 3) return []
+    return later(orgRecords().filter((r) => r.id !== exceptId && r.business_name.toLowerCase() === n).slice(0, 5))
+  },
+  async createRecord(rec) {
+    const now = new Date().toISOString()
+    const r = { id: uid(), org_id: needOrg(), status: 'new', tps_checked: false, on_tps: false, consent: false, call_count: 0,
+      last_called_at: null, next_call_at: null, areas: [], created_at: now, updated_at: now, ...pick(rec), networks: rec.networks || [] }
+    r.district = districtOf(r.postcode)
+    db().records.push(r); commit(); return later(r)
+  },
+  async updateRecord(id, patch) {
+    const r = db().records.find((x) => x.id === id)
+    Object.assign(r, pick(patch), { updated_at: new Date().toISOString() })
+    if (patch.networks) r.networks = patch.networks
+    r.district = districtOf(r.postcode); commit(); return later(r)
+  },
+  async deleteRecord(id) {
+    mem.records = db().records.filter((r) => r.id !== id)
+    mem.calls = mem.calls.filter((c) => c.record_id !== id); commit()
+  },
+  async importRecords(rows, networkId) {
+    for (const r of rows) await local.createRecord({ ...r, networks: networkId ? [{ network_id: networkId, services: r.services || [] }] : [] })
+    return rows.length
+  },
+
+  async listCalls(recordId) {
+    return later(db().calls.filter((c) => c.record_id === recordId).sort((a, b) => b.created_at.localeCompare(a.created_at)))
+  },
+  async recentCalls(limit = 20) {
+    const byId = Object.fromEntries(orgRecords().map((r) => [r.id, r]))
+    return later(db().calls.filter((c) => c.org_id === needOrg()).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit)
+      .map((c) => ({ ...c, business_name: byId[c.record_id]?.business_name, contact_name: byId[c.record_id]?.contact_name })))
+  },
+  async logCall({ record_id, outcome, notes, callback_at }) {
+    const at = new Date().toISOString()
+    db().calls.push({ id: uid(), org_id: needOrg(), record_id, outcome, notes: notes || null, callback_at: callback_at || null, created_at: at })
+    const i = mem.records.findIndex((r) => r.id === record_id)
+    mem.records[i] = { ...applyOutcome(mem.records[i], outcome, callback_at, at), updated_at: at }
+    commit(); return later(mem.records[i])
+  },
+  async queue(skip = []) {
+    const now = new Date().toISOString()
+    return later(sortQueue(orgRecords().filter((r) => QUEUE_STATUSES.includes(r.status) && !r.on_tps &&
+      (!r.next_call_at || r.next_call_at <= now))).filter((r) => !skip.includes(r.id)))
+  },
+  async stats() {
+    const start = new Date(); start.setHours(0, 0, 0, 0)
+    const today = db().calls.filter((c) => c.org_id === needOrg() && c.created_at >= start.toISOString())
+    return later(summarise(orgRecords(), today, db().networks.filter((n) => n.org_id === needOrg())))
+  },
+  async getSettings() { return later(db().settings[needOrg()] || DEFAULT_SETTINGS) },
+  async saveSettings(s) { mem.settings[needOrg()] = { ...s }; commit() },
+}
+
+// ---------------------------------------------------------------- shared
+// Due callbacks first (oldest due first), then new records (oldest first), then the rest.
+function sortQueue(rows) {
+  const rank = (r) => (r.next_call_at ? 0 : r.status === 'new' ? 1 : 2)
+  return [...rows].sort((a, b) => rank(a) - rank(b) ||
+    (a.next_call_at || '').localeCompare(b.next_call_at || '') ||
+    a.created_at.localeCompare(b.created_at))
+}
+
+// Network completion: of a network's target districts, how many have at least one
+// joined business in that network covering them (its areas, or else its own district).
+export function networkCompletion(network, records) {
+  const members = records.filter((r) => (r.networks || []).some((l) => l.network_id === network.id))
+  const joined = members.filter((r) => JOINED_STATUSES.includes(r.status))
+  const covers = (r) => ((r.areas || []).length ? r.areas : [r.district].filter(Boolean))
+  const covered = new Set(joined.flatMap(covers))
+  const targets = network.target_areas || []
+  const areas = targets.map((a) => ({
+    area: a,
+    covered: covered.has(a),
+    joined: joined.filter((r) => covers(r).includes(a)).length,
+    inProgress: members.filter((r) => QUEUE_STATUSES.includes(r.status) && covers(r).includes(a)).length,
+  }))
+  const done = areas.filter((a) => a.covered).length
+  return {
+    ...network,
+    records: members.length,
+    joined: joined.length,
+    targets: targets.length,
+    covered: done,
+    pct: targets.length ? Math.round((done / targets.length) * 100) : null,
+    areas,
+    gaps: areas.filter((a) => !a.covered).map((a) => a.area),
+  }
+}
+
+function summarise(records, todayCalls, networks = []) {
+  const now = new Date()
+  const nowIso = now.toISOString()
+  const startToday = new Date(now); startToday.setHours(0, 0, 0, 0)
+  const weekAgo = new Date(now.getTime() - 7 * 86400000).toISOString()
+  const byStatus = {}
+  const districts = {}
+  for (const r of records) {
+    byStatus[r.status] = (byStatus[r.status] || 0) + 1
+    const d = r.district || '—'
+    districts[d] ||= { district: d, total: 0, joined: 0, interested: 0, active: 0 }
+    districts[d].total++
+    if (JOINED_STATUSES.includes(r.status)) districts[d].joined++
+    if (r.status === 'interested') districts[d].interested++
+    if (QUEUE_STATUSES.includes(r.status)) districts[d].active++
+  }
+  const queue = sortQueue(records.filter((r) => QUEUE_STATUSES.includes(r.status) && !r.on_tps && (!r.next_call_at || r.next_call_at <= nowIso)))
+  const stalled = records.filter((r) => QUEUE_STATUSES.includes(r.status) && r.status !== 'new' && r.updated_at < weekAgo).length
+  const missed = records.filter((r) => r.status === 'callback' && r.next_call_at && r.next_call_at < startToday.toISOString()).length
+  const outcomes = {}
+  for (const c of todayCalls) outcomes[c.outcome] = (outcomes[c.outcome] || 0) + 1
+  const nets = networks.map((n) => networkCompletion(n, records))
+  return {
+    total: records.length,
+    byStatus,
+    due: queue.length,
+    queuePreview: queue.slice(0, 8),
+    stalled,
+    missed,
+    callsToday: todayCalls.length,
+    outcomesToday: outcomes,
+    districts: Object.values(districts).sort((a, b) => b.total - a.total),
+    networks: nets,
+    unassigned: records.filter((r) => !(r.networks || []).length).length,
+    drafts: records.filter(isDraft).length,
+    readyToHandOff: byStatus.verified || 0,
+  }
+}
+
+const impl = DEMO ? local : remote
+export const api = { ...impl, setOrg(id) { ORG = id }, get org() { return ORG } }
