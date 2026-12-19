@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../../lib/api.js'
-import { STATUSES, STATUS_LABEL, isDraft } from '../../lib/constants.js'
+import { SOURCES, STATUSES, STATUS_LABEL, isDraft } from '../../lib/constants.js'
 import { fmtDateTime } from '../../lib/util.js'
 import RecordForm from '../../components/RecordForm.jsx'
 import ImportCsv from '../../components/ImportCsv.jsx'
+import AiAddRecords from '../../components/AiAddRecords.jsx'
 import { useApp } from '../../App.jsx'
 
 export default function Records() {
@@ -15,6 +16,7 @@ export default function Records() {
   const district = params.get('district') || ''
   const networkId = params.get('network') || ''
   const draft = params.get('draft') === '1'
+  const source = params.get('source') || ''
   const [search, setSearch] = useState('')
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
@@ -25,13 +27,13 @@ export default function Records() {
 
   useEffect(() => {
     const t = setTimeout(() => {
-      api.listRecords({ search, status, district, networkId, draft }).then(setRows).catch((e) => setError(e.message))
+      api.listRecords({ search, status, district, networkId, draft, source }).then(setRows).catch((e) => setError(e.message))
     }, search ? 200 : 0)
     return () => clearTimeout(t)
-  }, [search, status, district, networkId, draft, tick])
+  }, [search, status, district, networkId, draft, source, tick])
 
   const reload = () => { setTick((t) => t + 1); refreshDue() }
-  const filtered = search || status || district || networkId || draft
+  const filtered = search || status || district || networkId || draft || source
 
   return (
     <>
@@ -41,6 +43,10 @@ export default function Records() {
           <select className="input" style={{ width: 'auto', flex: '0 0 auto' }} aria-label="Network" value={networkId} onChange={(e) => setParam('network', e.target.value)}>
             <option value="">Network: All</option>
             {networks.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+          </select>
+          <select className="input" style={{ width: 'auto', flex: '0 0 auto' }} aria-label="Added by" value={source} onChange={(e) => setParam('source', e.target.value)}>
+            <option value="">Added by: All</option>
+            {SOURCES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </select>
         </div>
         <div className="chips">
@@ -55,7 +61,7 @@ export default function Records() {
       {!rows ? <div className="loading">Loading…</div> : rows.length === 0 ? (
         <div className="card empty">
           <h2 className="section-title">{filtered ? 'No records match' : 'No records yet'}</h2>
-          <p className="small muted">{filtered ? 'Try another search or filter.' : 'Import a CSV or add a record to get started.'}</p>
+          <p className="small muted">{filtered ? 'Try another search or filter.' : 'Import a CSV, add a record, or use AI Add record to find businesses on Google.'}</p>
         </div>
       ) : (
         <>
@@ -72,7 +78,7 @@ export default function Records() {
                       <td className="small">{(r.networks || []).map((l) => netName[l.network_id]).filter(Boolean).join(', ') || <span className="muted">—</span>}</td>
                       <td className="small">{services.length > 2 ? `${services.slice(0, 2).join(', ')} +${services.length - 2}` : services.join(', ') || <span className="muted">—</span>}</td>
                       <td className="small">{(r.areas || []).length ? (r.areas.length > 3 ? `${r.areas.slice(0, 3).join(', ')} +${r.areas.length - 3}` : r.areas.join(', ')) : r.district || '—'}</td>
-                      <td><span className={`badge ${r.status}`}>{STATUS_LABEL[r.status]}</span>{isDraft(r) && <span className="badge draft" style={{ marginLeft: 4 }}>Draft</span>}{r.on_tps && <span className="badge do_not_call" style={{ marginLeft: 4 }}>TPS</span>}</td>
+                      <td><span className={`badge ${r.status}`}>{STATUS_LABEL[r.status]}</span>{isDraft(r) && <span className="badge draft" style={{ marginLeft: 4 }}>Draft</span>}{r.on_tps && <span className="badge do_not_call" style={{ marginLeft: 4 }}>TPS</span>}{r.source === 'ai_add' && <span className="badge interested" style={{ marginLeft: 4 }}>AI</span>}</td>
                       <td className="small" style={{ whiteSpace: 'nowrap' }}>{r.next_call_at ? fmtDateTime(r.next_call_at) : '—'}</td>
                     </tr>
                   )
@@ -97,6 +103,13 @@ export default function Records() {
           initial={networkId ? { networks: [{ network_id: networkId, services: [] }] } : undefined}
           onCancel={() => setParam('add', '')}
           onSave={async (r) => { await api.createRecord(r); setParam('add', ''); notify('Record added'); reload() }}
+        />
+      )}
+      {params.get('ai') && (
+        <AiAddRecords
+          defaultNetwork={networkId}
+          onCancel={() => setParam('ai', '')}
+          onDone={(n) => { setParam('ai', ''); notify(`${n} ${n === 1 ? 'record' : 'records'} added`); reload() }}
         />
       )}
       {params.get('import') && (

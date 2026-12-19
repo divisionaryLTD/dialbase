@@ -36,6 +36,14 @@ function check({ data, error }) {
   return data
 }
 
+// Inserts records with their source (manual / ai_add / csv_import). If the source column
+// hasn't been added in Supabase yet (migration 20261220000000_record_source.sql), it saves without it.
+async function insertRecords(rows, finish) {
+  const res = await finish(supabase.from('records').insert(rows))
+  if (res.error && /source/i.test(res.error.message)) return check(await finish(supabase.from('records').insert(rows.map(({ source, ...r }) => r))))
+  return check(res)
+}
+
 // Supabase returns links as record_networks; the app uses record.networks.
 const fromRow = (r) => (r ? { ...r, networks: (r.record_networks || []).map((l) => ({ network_id: l.network_id, services: l.services || [] })), record_networks: undefined } : r)
 const REC_SELECT = '*, record_networks(network_id, services)'
@@ -100,13 +108,14 @@ const remote = {
   },
 
   // records
-  async listRecords({ search = '', status = '', district = '', networkId = '', draft = false, limit = 500 } = {}) {
+  async listRecords({ search = '', status = '', district = '', networkId = '', draft = false, source = '', limit = 500 } = {}) {
     let q = supabase.from('records')
       .select(networkId ? '*, record_networks!inner(network_id, services)' : REC_SELECT)
       .eq('org_id', needOrg()).order('updated_at', { ascending: false }).limit(limit)
     if (networkId) q = q.eq('record_networks.network_id', networkId)
     if (status) q = q.eq('status', status)
     if (draft) q = q.eq('is_draft', true)
+    if (source) q = q.eq('source', source)
     if (district && isPostcodeArea(district)) q = q.or(`district.match.^${district}[0-9],areas.cs.{${district}}`)
     else if (district) q = q.or(`district.eq.${district},areas.cs.{${district}}`)
     const s = search.trim().replace(/[%,()]/g, ' ')
@@ -123,7 +132,7 @@ const remote = {
   },
   async createRecord(rec) {
     const org = needOrg()
-    const row = check(await supabase.from('records').insert({ ...pick(rec), org_id: org }).select().single())
+    const row = await insertRecords({ ...pick(rec), source: rec.source || 'manual', org_id: org }, (q) => q.select().single())
     if (rec.networks?.length) await remote._setLinks(row.id, rec.networks)
     return remote.getRecord(row.id)
   },
@@ -143,11 +152,33 @@ const remote = {
     let n = 0
     for (let i = 0; i < rows.length; i += 500) {
       const chunk = rows.slice(i, i + 500)
-      const inserted = check(await supabase.from('records').insert(chunk.map((r) => ({ ...pick(r), org_id: org }))).select('id'))
+      const inserted = await insertRecords(chunk.map((r) => ({ ...pick(r), source: 'csv_import', org_id: org })), (q) => q.select('id'))
       if (networkId) {
         check(await supabase.from('record_networks').insert(inserted.map((r, j) => ({
           record_id: r.id, network_id: networkId, org_id: org, services: chunk[j].services || [] }))))
       }
+      n += chunk.length
+    }
+    return n
+  },
+
+  // AI Add record
+  async aiSearch(params) {
+    const { data } = await supabase.auth.getSession()
+    return aiSearchRequest(params, data.session?.access_token)
+  },
+  async existingKeys() {
+    const rows = check(await supabase.from('records').select('business_name, phone').eq('org_id', needOrg()).limit(20000))
+    return keysOf(rows)
+  },
+  async addRecords(rows) {
+    const org = needOrg()
+    let n = 0
+    for (let i = 0; i < rows.length; i += 200) {
+      const chunk = rows.slice(i, i + 200)
+      const inserted = await insertRecords(chunk.map((r) => ({ ...pick(r), source: 'ai_add', org_id: org })), (q) => q.select('id'))
+      const links = inserted.flatMap((r, j) => (chunk[j].networks || []).map((l) => ({ record_id: r.id, network_id: l.network_id, services: l.services || [], org_id: org })))
+      if (links.length) check(await supabase.from('record_networks').insert(links))
       n += chunk.length
     }
     return n
@@ -257,7 +288,7 @@ function seed() {
     records: rows.map(([business_name, contact_name, phone, postcode, status, links, areas], i) => ({
       id: uid(), org_id: org, business_name, contact_name, phone, email: i % 3 === 1 ? null : `${contact_name.split(' ')[0].toLowerCase()}@${business_name.toLowerCase().replace(/[^a-z]/g, '').slice(0, 14)}.co.uk`, postcode, district: districtOf(postcode), areas, status,
       networks: links.map(([n, services]) => ({ network_id: net[n], services })),
-      tps_checked: status !== 'new', on_tps: false, consent: status === 'joined', notes: null,
+      tps_checked: status !== 'new', on_tps: false, consent: status === 'joined', notes: null, source: 'manual',
       next_call_at: status === 'callback' ? new Date(now - 3600000).toISOString() : null,
       last_called_at: status === 'new' ? null : new Date(now - 86400000 * (i + 1)).toISOString(),
       call_count: status === 'new' ? 0 : 1,
@@ -307,10 +338,11 @@ const local = {
     commit()
   },
 
-  async listRecords({ search = '', status = '', district = '', networkId = '', draft = false } = {}) {
+  async listRecords({ search = '', status = '', district = '', networkId = '', draft = false, source = '' } = {}) {
     const s = search.trim().toLowerCase()
     return later(orgRecords()
       .filter((r) => !draft || isDraft(r))
+      .filter((r) => !source || r.source === source)
       .filter((r) => (!status || r.status === status) && (!district || [r.district, ...(r.areas || [])].some((c) => (isPostcodeArea(district) ? coversTarget(c, district) : c === district))))
       .filter((r) => !networkId || (r.networks || []).some((l) => l.network_id === networkId))
       .filter((r) => !s || ['business_name', 'contact_name', 'phone', 'email', 'postcode'].some((f) => (r[f] || '').toLowerCase().includes(s)))
@@ -329,7 +361,7 @@ const local = {
   async createRecord(rec) {
     const now = new Date().toISOString()
     const r = { id: uid(), org_id: needOrg(), status: 'new', tps_checked: false, on_tps: false, consent: false, call_count: 0,
-      last_called_at: null, next_call_at: null, areas: [], created_at: now, updated_at: now, ...pick(rec), networks: rec.networks || [] }
+      last_called_at: null, next_call_at: null, areas: [], created_at: now, updated_at: now, ...pick(rec), source: rec.source || 'manual', networks: rec.networks || [] }
     r.district = districtOf(r.postcode)
     db().records.push(r); commit(); return later(r)
   },
@@ -344,7 +376,14 @@ const local = {
     mem.calls = mem.calls.filter((c) => c.record_id !== id); commit()
   },
   async importRecords(rows, networkId) {
-    for (const r of rows) await local.createRecord({ ...r, networks: networkId ? [{ network_id: networkId, services: r.services || [] }] : [] })
+    for (const r of rows) await local.createRecord({ ...r, source: 'csv_import', networks: networkId ? [{ network_id: networkId, services: r.services || [] }] : [] })
+    return rows.length
+  },
+
+  async aiSearch(params) { return aiSearchRequest(params) },
+  async existingKeys() { return keysOf(orgRecords()) },
+  async addRecords(rows) {
+    for (const r of rows) await local.createRecord({ ...r, source: 'ai_add' })
     return rows.length
   },
 
@@ -378,6 +417,29 @@ const local = {
 }
 
 // ---------------------------------------------------------------- shared
+// AI Add record: the search runs in the /api/ai-search serverless function (keys stay on the server).
+async function aiSearchRequest(params, token) {
+  let r
+  try {
+    r = await fetch('/api/ai-search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(params),
+    })
+  } catch { throw new Error('Couldn\'t reach the search service. Check your connection and try again.') }
+  const j = await r.json().catch(() => null)
+  if (!j) throw new Error(r.status === 404 ? 'AI search runs on the live site (Vercel). It isn\'t available on the local dev server.' : 'Search failed. Try again.')
+  if (!r.ok) throw new Error(j.error || 'Search failed. Try again.')
+  return j
+}
+
+// Normalised business names and phone numbers already in this organisation, for duplicate checks.
+export const normName = (s) => (s || '').toLowerCase().replace(/&/g, 'and').replace(/\b(ltd|limited|llp|plc|the)\b/g, '').replace(/[^a-z0-9]/g, '')
+export const normPhone = (s) => { const d = (s || '').replace(/\D/g, ''); return d.startsWith('44') ? `0${d.slice(2)}` : d }
+function keysOf(rows) {
+  return { names: new Set(rows.map((r) => normName(r.business_name)).filter(Boolean)), phones: new Set(rows.map((r) => normPhone(r.phone)).filter((p) => p.length >= 9)) }
+}
+
 // Due callbacks first (oldest due first), then new records (oldest first), then the rest.
 function sortQueue(rows) {
   const rank = (r) => (r.next_call_at ? 0 : r.status === 'new' ? 1 : 2)

@@ -1,4 +1,4 @@
-import { STATUS_LABEL, OUTCOME_LABEL, missingCore } from '../lib/constants.js'
+import { STATUS_LABEL, OUTCOME_LABEL, SOURCE_LABEL, missingCore } from '../lib/constants.js'
 import { useApp } from '../App.jsx'
 import { fmtDateTime } from '../lib/util.js'
 
@@ -7,6 +7,7 @@ export function RecordHeader({ record }) {
     <div className="who">
       <div className="row"><span className={`badge ${record.status}`}>{STATUS_LABEL[record.status]}</span>
         {missingCore(record).length > 0 && <span className="badge draft" title={`Missing ${missingCore(record).join(', ').toLowerCase()}`}>Draft · missing {missingCore(record).join(', ').toLowerCase()}</span>}
+        {record.source === 'ai_add' && <span className="badge interested">Added by AI</span>}
         {record.consent && <span className="badge joined">Consented</span>}
         {record.on_tps && <span className="badge do_not_call">On TPS/CTPS</span>}
       </div>
@@ -24,6 +25,7 @@ export function RecordFacts({ record }) {
     ['Areas covered', (record.areas || []).join(', ')],
     ['Calls made', record.call_count], ['Last called', record.last_called_at && fmtDateTime(record.last_called_at)],
     ['Next call', record.next_call_at && fmtDateTime(record.next_call_at)],
+    ['Added', [SOURCE_LABEL[record.source] || 'Not recorded', record.created_at && fmtDateTime(record.created_at)].filter(Boolean).join(' · ')],
   ]
   return (
     <div className="stack" style={{ gap: 10 }}>

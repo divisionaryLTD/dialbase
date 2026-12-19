@@ -8,6 +8,14 @@ export const STATUSES = [
   { id: 'do_not_call', label: 'Do not call' },
 ]
 
+// How a record was added. Set once when it's created; editing doesn't change it.
+export const SOURCES = [
+  { id: 'manual', label: 'Manually' },
+  { id: 'ai_add', label: 'AI Add record' },
+  { id: 'csv_import', label: 'CSV import' },
+]
+export const SOURCE_LABEL = Object.fromEntries(SOURCES.map((s) => [s.id, s.label]))
+
 export const STATUS_LABEL = Object.fromEntries(STATUSES.map((s) => [s.id, s.label]))
 
 // Outcomes shown on the call screen, in the order people reach for them.

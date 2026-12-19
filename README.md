@@ -37,9 +37,13 @@ Pick an outcome (keys 1–8 on desktop), add notes, then **Save & next call**. N
 - **Networks & coverage:** create and edit networks, and see each one's completion with its target districts marked covered, in progress or gap.
 - **Campaigns & sequences** and **Handoff:** placeholders for now.
 
+**AI Add record** (Admin): type what kind of business and where, and Dialbase searches Google (Places API) for them, reads each business's website for an email and contact name, and uses AI to match them to your networks, services and areas covered. Tick the ones to add. Duplicates (same name or phone) are flagged. Records come in as New and not TPS-checked. It runs in `api/ai-search.js` on Vercel, so it needs the keys in step 2 below and doesn't run on `npm run dev` (use `vercel dev` locally).
+
 **More**: Analytics (pipeline and today's outcomes), Compliance (call hours, calling days, TPS/CTPS rule), Settings (account), and Help & support work now. Agents & automations, Phone system, Integrations, Team & users, Templates and Billing show as coming soon.
 
 Without Supabase keys the app runs in **demo mode**: sample data, kept in that browser only.
+
+**Added by.** Each record saves how it was added (Manually, AI Add record or CSV import), shown in its details and filterable on the records list. Run `supabase/migrations/20261220000000_record_source.sql` in the SQL Editor to switch it on; until then records save as before without it.
 
 ## Run it locally
 
@@ -67,6 +71,8 @@ npm run dev
 2. Before deploying, open **Environment Variables** and add:
    - `VITE_SUPABASE_URL` = the Project URL
    - `VITE_SUPABASE_ANON_KEY` = the anon public key
+   - For AI Add record: `GOOGLE_PLACES_API_KEY` = a Google Cloud API key with **Places API (New)** enabled (Google Cloud Console → APIs & Services → Enable "Places API (New)" → Credentials → Create API key; restrict it to that API). Google bills per search; there's a monthly free allowance.
+   - Optional, for the AI matching: `ANTHROPIC_API_KEY` from console.anthropic.com. Without it, results still come in but go into the network you pick, with no services or contact names filled in.
 3. **Deploy.** You'll get a `*.vercel.app` address to test on.
 
 ### 3. The domain
@@ -83,7 +89,7 @@ npm run dev
 - `organisations` and `org_members`: who belongs to which organisation (owner, admin or member). New organisations are created with `create_organisation()`, which makes you the owner.
 - `settings`: each organisation's call hours, calling days and TPS rule.
 - `networks`: name, services list and target districts, per organisation.
-- `records`: one business. Core fields, postcode (its `district` is worked out), `areas` it covers, status, TPS and consent flags.
+- `records`: one business. `source` is how it was added (manual, ai_add, csv_import). Core fields, postcode (its `district` is worked out), `areas` it covers, status, TPS and consent flags.
 - `record_networks`: which networks a record is in, and its services in each.
 - `network_fields`: each network's record fields, with Ask on call and Required to verify flags.
 - `record_answers`: a record's answers to those fields (JSON values).

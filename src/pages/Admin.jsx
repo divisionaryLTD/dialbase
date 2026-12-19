@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { IconPlus, IconUpload } from '../components/Icons.jsx'
+import { IconPlus, IconSparkle, IconUpload } from '../components/Icons.jsx'
 
 const TABS = [
   { to: '/admin', label: 'Records', end: true },
@@ -17,6 +17,7 @@ export default function Admin() {
         <h1 className="page-title">Admin</h1>
         <div className="row">
           <button className="btn" onClick={() => nav('/admin?import=1')}><IconUpload />Import</button>
+          <button className="btn" onClick={() => nav('/admin?ai=1')}><IconSparkle />AI Add record</button>
           <button className="btn primary" onClick={() => nav('/admin?add=1')}><IconPlus />Add record</button>
         </div>
       </div>
