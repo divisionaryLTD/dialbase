@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../lib/api.js'
-import { FIELD_TYPES, starterServices } from '../../lib/constants.js'
+import { FIELD_TYPES, starterServices, UK_POSTCODE_AREAS, expandTargets, isNational } from '../../lib/constants.js'
 import { IconPlus } from '../../components/Icons.jsx'
 import TagInput from '../../components/TagInput.jsx'
 import { useApp } from '../../App.jsx'
@@ -23,7 +23,7 @@ export default function Networks() {
   return (
     <div className="stack">
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <p className="small muted" style={{ maxWidth: 620 }}>A network is one service type you're building coverage for. Give it target postcode districts; a district counts as covered once a business in that network that covers it has joined.</p>
+        <p className="small muted" style={{ maxWidth: 620 }}>A network is one service type you're building coverage for. Give it target postcode districts or areas (or go National); a target counts as covered once a business in that network that covers it has joined.</p>
         <button className="btn" onClick={() => setEditing({})}><IconPlus />New network</button>
       </div>
 
@@ -45,7 +45,7 @@ export default function Networks() {
                 <>
                   <div className="row" style={{ justifyContent: 'space-between' }}>
                     <span className="stat" style={{ fontSize: 24, lineHeight: '28px' }}>{n.pct}%</span>
-                    <span className="small muted">{n.covered} of {n.targets} districts covered</span>
+                    <span className="small muted">{isNational(n.target_areas) ? 'National · ' : ''}{n.covered} of {n.targets} {n.targets === 1 ? 'target' : 'targets'} covered</span>
                   </div>
                   <div className="bar"><i style={{ width: `${n.pct}%` }} /></div>
                   <div className="area-grid">
@@ -111,8 +111,18 @@ function NetworkForm({ network, onCancel, onSaved }) {
           <TagInput label="Services" value={n.services} onChange={(services) => setN({ ...n, services })} placeholder="Type a service and press Enter" suggestions={starterServices(n.name)} />
         </div>
         <div className="field"><span>Target districts</span>
-          <p className="caption">Postcode districts you want covered, like PO19 or TS12. Paste a list separated by commas or spaces.</p>
-          <TagInput label="Target districts" upper value={n.target_areas} onChange={(target_areas) => setN({ ...n, target_areas })} placeholder="e.g. PO19, PO20, TS12" />
+          <p className="caption">Postcode districts (PO19, TS12) or whole areas (PO, BN) you want covered. Paste a list separated by commas or spaces, or type "National" for every UK postcode area.</p>
+          <div className="row" style={{ gap: 8 }}>
+            <button type="button" className="btn sm" disabled={isNational(n.target_areas)}
+              onClick={() => setN({ ...n, target_areas: expandTargets([...n.target_areas, 'NATIONAL']) })}>
+              National (all {UK_POSTCODE_AREAS.length} postcode areas)
+            </button>
+            {n.target_areas.length > 0 && (
+              <button type="button" className="btn ghost sm" onClick={() => setN({ ...n, target_areas: [] })}>Clear all</button>
+            )}
+            {isNational(n.target_areas) && <span className="caption">National: every UK postcode area is targeted.</span>}
+          </div>
+          <TagInput label="Target districts" upper value={n.target_areas} onChange={(t) => setN({ ...n, target_areas: expandTargets(t) })} placeholder="e.g. PO19, PO20, TS12 or National" />
         </div>
         <FieldsEditor fields={n.fields} onChange={(fields) => setN({ ...n, fields })} />
         {error && <div className="error">{error}</div>}

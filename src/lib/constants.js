@@ -114,3 +114,42 @@ export function starterServices(name) {
   const k = Object.keys(STARTER_SERVICES).find((key) => n.includes(key))
   return k ? STARTER_SERVICES[k] : []
 }
+
+// All 121 UK postcode areas (the letters before the district number, e.g. PO in PO19).
+// Crown Dependencies (GY, JE, IM) aren't included.
+export const UK_POSTCODE_AREAS = [
+  'AB', 'AL', 'B', 'BA', 'BB', 'BD', 'BH', 'BL', 'BN', 'BR', 'BS', 'BT', 'CA', 'CB', 'CF', 'CH', 'CM', 'CO', 'CR', 'CT',
+  'CV', 'CW', 'DA', 'DD', 'DE', 'DG', 'DH', 'DL', 'DN', 'DT', 'DY', 'E', 'EC', 'EH', 'EN', 'EX', 'FK', 'FY', 'G', 'GL',
+  'GU', 'HA', 'HD', 'HG', 'HP', 'HR', 'HS', 'HU', 'HX', 'IG', 'IP', 'IV', 'KA', 'KT', 'KW', 'KY', 'L', 'LA', 'LD', 'LE',
+  'LL', 'LN', 'LS', 'LU', 'M', 'ME', 'MK', 'ML', 'N', 'NE', 'NG', 'NN', 'NP', 'NR', 'NW', 'OL', 'OX', 'PA', 'PE', 'PH',
+  'PL', 'PO', 'PR', 'RG', 'RH', 'RM', 'S', 'SA', 'SE', 'SG', 'SK', 'SL', 'SM', 'SN', 'SO', 'SP', 'SR', 'SS', 'ST', 'SW',
+  'SY', 'TA', 'TD', 'TF', 'TN', 'TQ', 'TR', 'TS', 'TW', 'UB', 'W', 'WA', 'WC', 'WD', 'WF', 'WN', 'WR', 'WS', 'WV', 'YO',
+  'ZE',
+]
+
+// Words that mean "every UK postcode area" when typed into target districts.
+export const NATIONAL_WORDS = ['NATIONAL', 'ALL', 'UK', 'NATIONWIDE']
+
+// A postcode area is letters only (PO); a district has a number (PO19).
+export const isPostcodeArea = (code) => /^[A-Z]{1,2}$/.test(code || '')
+export const areaOf = (code) => ((code || '').toUpperCase().match(/^[A-Z]{1,2}/) || [''])[0]
+
+// Does a record's coverage code (district or area) cover a target (district or area)?
+// PO covers PO19 and PO19 counts towards PO.
+export function coversTarget(code, target) {
+  if (!code || !target) return false
+  if (code === target) return true
+  if (isPostcodeArea(target)) return areaOf(code) === target
+  if (isPostcodeArea(code)) return areaOf(target) === code
+  return false
+}
+
+// Swap "National" / "All" for every UK postcode area, keeping anything else typed.
+export function expandTargets(list) {
+  const upper = list.map((x) => x.toUpperCase())
+  if (!upper.some((x) => NATIONAL_WORDS.includes(x))) return list
+  const rest = list.filter((x) => !NATIONAL_WORDS.includes(x.toUpperCase()) && x.toUpperCase() !== 'DISTRICTS')
+  return [...new Set([...rest, ...UK_POSTCODE_AREAS])]
+}
+
+export const isNational = (list) => UK_POSTCODE_AREAS.every((a) => (list || []).includes(a))

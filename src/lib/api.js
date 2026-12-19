@@ -4,7 +4,7 @@
 //
 // Everything is scoped to the current organisation: call api.setOrg(id) after sign-in.
 import { createClient } from '@supabase/supabase-js'
-import { QUEUE_STATUSES, JOINED_STATUSES, DEFAULT_SETTINGS, applyOutcome, districtOf, isDraft, isAnswered } from './constants.js'
+import { QUEUE_STATUSES, JOINED_STATUSES, DEFAULT_SETTINGS, applyOutcome, districtOf, isDraft, isAnswered, isPostcodeArea, coversTarget } from './constants.js'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -107,7 +107,8 @@ const remote = {
     if (networkId) q = q.eq('record_networks.network_id', networkId)
     if (status) q = q.eq('status', status)
     if (draft) q = q.eq('is_draft', true)
-    if (district) q = q.or(`district.eq.${district},areas.cs.{${district}}`)
+    if (district && isPostcodeArea(district)) q = q.or(`district.match.^${district}[0-9],areas.cs.{${district}}`)
+    else if (district) q = q.or(`district.eq.${district},areas.cs.{${district}}`)
     const s = search.trim().replace(/[%,()]/g, ' ')
     if (s) q = q.or(['business_name', 'contact_name', 'phone', 'email', 'postcode'].map((f) => `${f}.ilike.%${s}%`).join(','))
     return check(await q).map(fromRow)
@@ -310,7 +311,7 @@ const local = {
     const s = search.trim().toLowerCase()
     return later(orgRecords()
       .filter((r) => !draft || isDraft(r))
-      .filter((r) => (!status || r.status === status) && (!district || r.district === district || (r.areas || []).includes(district)))
+      .filter((r) => (!status || r.status === status) && (!district || [r.district, ...(r.areas || [])].some((c) => (isPostcodeArea(district) ? coversTarget(c, district) : c === district))))
       .filter((r) => !networkId || (r.networks || []).some((l) => l.network_id === networkId))
       .filter((r) => !s || ['business_name', 'contact_name', 'phone', 'email', 'postcode'].some((f) => (r[f] || '').toLowerCase().includes(s)))
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at)))
@@ -387,18 +388,22 @@ function sortQueue(rows) {
 
 // Network completion: of a network's target districts, how many have at least one
 // joined business in that network covering them (its areas, or else its own district).
+// Targets can be districts (PO19) or whole postcode areas (PO); see coversTarget.
 export function networkCompletion(network, records) {
   const members = records.filter((r) => (r.networks || []).some((l) => l.network_id === network.id))
   const joined = members.filter((r) => JOINED_STATUSES.includes(r.status))
   const covers = (r) => ((r.areas || []).length ? r.areas : [r.district].filter(Boolean))
-  const covered = new Set(joined.flatMap(covers))
+  const hits = (r, a) => covers(r).some((c) => coversTarget(c, a))
   const targets = network.target_areas || []
-  const areas = targets.map((a) => ({
-    area: a,
-    covered: covered.has(a),
-    joined: joined.filter((r) => covers(r).includes(a)).length,
-    inProgress: members.filter((r) => QUEUE_STATUSES.includes(r.status) && covers(r).includes(a)).length,
-  }))
+  const areas = targets.map((a) => {
+    const j = joined.filter((r) => hits(r, a)).length
+    return {
+      area: a,
+      covered: j > 0,
+      joined: j,
+      inProgress: members.filter((r) => QUEUE_STATUSES.includes(r.status) && hits(r, a)).length,
+    }
+  })
   const done = areas.filter((a) => a.covered).length
   return {
     ...network,
