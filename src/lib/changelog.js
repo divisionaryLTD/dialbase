@@ -5,7 +5,8 @@ export const CHANGELOG = [
     title: 'Analytics: every area in one table',
     changes: [
       'Analytics now opens on Areas: all 121 UK postcode areas in one table, with how many records are at New, Callback, Interested, Joined, Verified, Not interested and Do not call.',
-      'Each area shows its progress: No records, None left to call, Only New, In progress or Covered. Tap one at the top to see just those areas.',
+      'Each area shows its progress: No records, None left to call, Only New, In progress or Covered, each in its own colour. Tap one at the top to see just those areas.',
+      'Order areas by least or most activity (calls made), and see the calls made in each area in the new Calls column.',
       'Filter by network to see the gaps for one service, and tap any column heading to sort by it.',
       'Tap a number to open those records. Areas with no one to call have "Find businesses", which opens AI Add record with the place filled in.',
       'The pipeline and today\'s calls are now under Overview.',

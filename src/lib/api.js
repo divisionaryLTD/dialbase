@@ -127,7 +127,7 @@ const remote = {
   async listForAreas() {
     const out = []
     for (;;) {
-      const rows = check(await supabase.from('records').select('id, status, district, areas, record_networks(network_id)')
+      const rows = check(await supabase.from('records').select('id, status, district, areas, call_count, record_networks(network_id)')
         .eq('org_id', needOrg()).order('id').range(out.length, out.length + 999))
       if (!rows.length) return out
       out.push(...rows.map(fromRow))

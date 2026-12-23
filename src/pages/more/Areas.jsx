@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../../lib/api.js'
-import { AREA_STATES, STATUSES, areaBreakdown } from '../../lib/constants.js'
+import { AREA_STATES, STATUSES, STATUS_LABEL, areaBreakdown, byActivity } from '../../lib/constants.js'
 import { useApp } from '../../App.jsx'
 
+const ORDERS = [['area.asc', 'Area A–Z'], ['activity.asc', 'Least activity'], ['activity.desc', 'Most activity']]
+const COLUMN = { ...STATUS_LABEL, area: 'Area', state: 'Progress', total: 'Records' }
 const STATE = Object.fromEntries(AREA_STATES.map((s) => [s.id, s]))
 
 // Every UK postcode area in one table: how many records are at each status, and where the gaps are.
@@ -30,9 +32,13 @@ export default function Areas() {
   if (error) return <div className="error">{error}</div>
   if (!records) return <div className="loading">Loading…</div>
 
-  const order = (r) => (sort === 'state' ? AREA_STATES.findIndex((s) => s.id === r.state) : r[sort])
+  const stateIndex = (r) => AREA_STATES.findIndex((s) => s.id === r.state)
+  const compare = (a, b) => (sort === 'area' ? a.area.localeCompare(b.area)
+    : sort === 'activity' ? byActivity(a, b)
+      : sort === 'state' ? stateIndex(a) - stateIndex(b) : a[sort] - b[sort])
+  const order = `${sort}.${dir}`
   const shown = rows.filter((r) => !state || r.state === state)
-    .sort((a, b) => (sort === 'area' ? a.area.localeCompare(b.area) : order(a) - order(b)) * (dir === 'desc' ? -1 : 1) || a.area.localeCompare(b.area))
+    .sort((a, b) => compare(a, b) * (dir === 'desc' ? -1 : 1) || a.area.localeCompare(b.area))
   const net = networkId ? `&network=${networkId}` : ''
 
   const head = (k, label, num) => (
@@ -59,21 +65,27 @@ export default function Areas() {
             </button>
           ))}
         </div>
-        <select className="input" style={{ width: 'auto' }} aria-label="Network" value={networkId} onChange={(e) => setParam('network', e.target.value)}>
-          <option value="">Network: All</option>
-          {networks.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
-        </select>
+        <div className="row">
+          <select className="input" style={{ width: 'auto' }} aria-label="Order" value={order} onChange={(e) => setParam('sort', e.target.value)}>
+            {ORDERS.map(([v, l]) => <option key={v} value={v}>Order: {l}</option>)}
+            {!ORDERS.some(([v]) => v === order) && <option value={order}>Order: {COLUMN[sort]} {dir === 'asc' ? '↑' : '↓'}</option>}
+          </select>
+          <select className="input" style={{ width: 'auto' }} aria-label="Network" value={networkId} onChange={(e) => setParam('network', e.target.value)}>
+            <option value="">Network: All</option>
+            {networks.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+          </select>
+        </div>
       </div>
 
       <div className="table-wrap areas">
         <table>
           <thead>
-            <tr>{head('area', 'Area')}{head('state', 'Progress')}{head('total', 'Records', true)}{STATUSES.map((s) => head(s.id, s.label, true))}<th><span className="sr-only">Fill the gap</span></th></tr>
+            <tr>{head('area', 'Area')}{head('state', 'Progress')}{head('total', 'Records', true)}{head('activity', 'Calls', true)}{STATUSES.map((s) => head(s.id, s.label, true))}<th><span className="sr-only">Fill the gap</span></th></tr>
           </thead>
           <tbody>
             {!state && (
               <tr className="total">
-                <th scope="row">All records</th><td /><td className="num"><b>{all.total}</b></td>{cells(all)}<td />
+                <th scope="row">All records</th><td /><td className="num"><b>{all.total}</b></td><td className="num"><b>{all.calls}</b></td>{cells(all)}<td />
               </tr>
             )}
             {shown.map((r) => {
@@ -83,6 +95,7 @@ export default function Areas() {
                   <th scope="row"><b>{r.area}</b> <span>{r.name}</span></th>
                   <td><span className={`state is-${r.state}`}>{STATE[r.state].label}</span></td>
                   <td className="num">{r.total ? <Link to={to} aria-label={`${r.area}: all ${r.total} records`}>{r.total}</Link> : <span className="zero">0</span>}</td>
+                  <td className="num">{r.calls || <span className="zero">0</span>}</td>
                   {cells(r, to, r.area)}
                   <td className="fill">{(r.state === 'empty' || r.state === 'used_up') && <Link to={`/admin?ai=1&near=${encodeURIComponent(r.name)}${net}`} aria-label={`Find businesses in ${r.name}`}>Find businesses</Link>}</td>
                 </tr>
@@ -90,14 +103,14 @@ export default function Areas() {
             })}
             {!state && unplaced.total > 0 && (
               <tr>
-                <th scope="row"><span>No UK postcode area</span></th><td /><td className="num">{unplaced.total}</td>{cells(unplaced)}<td />
+                <th scope="row"><span>No UK postcode area</span></th><td /><td className="num">{unplaced.total}</td><td className="num">{unplaced.calls}</td>{cells(unplaced)}<td />
               </tr>
             )}
-            {!shown.length && <tr><td colSpan={STATUSES.length + 4} className="small muted">No areas here.</td></tr>}
+            {!shown.length && <tr><td colSpan={STATUSES.length + 5} className="small muted">No areas here.</td></tr>}
           </tbody>
         </table>
       </div>
-      <p className="caption">A record counts in the area it's based in and in every area it covers, so the rows can add up to more than All records.</p>
+      <p className="caption">A record counts in the area it's based in and in every area it covers, so the rows can add up to more than All records. Activity is calls made; ties go by records moved on from New.</p>
     </div>
   )
 }

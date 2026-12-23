@@ -215,11 +215,14 @@ export function areaState(c) {
   return c.new === c.total ? 'only_new' : 'progress'
 }
 
+// Least active first: fewest calls, then fewest records moved on from New, then fewest records.
+export const byActivity = (a, b) => a.calls - b.calls || (a.total - a.new) - (b.total - b.new) || a.total - b.total
+
 // Counts records by postcode area and status. A record counts in the area it's based in and in
 // every area it covers, the same rule the records list uses for its area filter.
 export function areaBreakdown(records, networkId = '') {
-  const blank = () => ({ total: 0, ...Object.fromEntries(STATUSES.map((s) => [s.id, 0])) })
-  const add = (c, r) => { c.total++; c[r.status]++ }
+  const blank = () => ({ total: 0, calls: 0, ...Object.fromEntries(STATUSES.map((s) => [s.id, 0])) })
+  const add = (c, r) => { c.total++; c[r.status]++; c.calls += r.call_count || 0 }
   const areas = Object.fromEntries(UK_POSTCODE_AREAS.map((a) => [a, blank()]))
   const all = blank()
   const unplaced = blank()
