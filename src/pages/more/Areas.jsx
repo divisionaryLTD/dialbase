@@ -77,6 +77,8 @@ export default function Areas() {
         </div>
       </div>
 
+      <ProgressBar rows={rows} />
+
       <div className="table-wrap areas">
         <table>
           <thead>
@@ -111,6 +113,21 @@ export default function Areas() {
         </table>
       </div>
       <p className="caption">A record counts in the area it's based in and in every area it covers, so the rows can add up to more than All records. Activity is calls made; ties go by records moved on from New.</p>
+    </div>
+  )
+}
+
+// One bar split by progress outcome, as a share of all areas. Furthest along on the left, gaps on the right.
+// Small slices are kept wide enough for their title, so they look bigger than their share.
+function ProgressBar({ rows }) {
+  const parts = [...AREA_STATES].reverse().map((s) => ({ ...s, n: rows.filter((r) => r.state === s.id).length }))
+    .map((s) => ({ ...s, share: (s.n / rows.length) * 100 }))
+  const pct = (v) => (v > 0 && v < 1 ? '<1%' : v > 99 && v < 100 ? '>99%' : `${Math.round(v)}%`)
+  return (
+    <div className="mix-bar">
+      {parts.filter((p) => p.n).map((p) => (
+        <span key={p.id} className={`mix-${p.id}`} style={{ flexGrow: p.n }} title={`${p.n} of ${rows.length} areas: ${p.hint}`}>{p.label} <b>{pct(p.share)}</b></span>
+      ))}
     </div>
   )
 }
