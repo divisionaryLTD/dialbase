@@ -94,6 +94,7 @@ npm run dev
 - `network_fields`: each network's record fields, with Ask on call and Required to verify flags.
 - `record_answers`: a record's answers to those fields (JSON values).
 - `records.is_draft` is worked out by the database from the core fields.
+- `feature_requests`: ideas for Dialbase (run `supabase/migrations/20261223000000_feature_requests.sql` to add it).
 - `calls`: one row per call attempt. Saving a call updates its record (status, next call, call count) in the database.
 
 Row level security is on for every table: you can only see and change data in organisations you're a member of. Only owners and admins can change calling rules.

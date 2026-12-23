@@ -1,8 +1,9 @@
-import { IconBot, IconCard, IconChart, IconFile, IconHelp, IconHistory, IconPhone, IconPlug, IconSettings, IconShield, IconUsers } from '../../components/Icons.jsx'
+import { IconBot, IconCard, IconChart, IconFile, IconHelp, IconHistory, IconIdea, IconPhone, IconPlug, IconSettings, IconShield, IconUsers } from '../../components/Icons.jsx'
 import Analytics from './Analytics.jsx'
 import Compliance from './Compliance.jsx'
 import Settings from './Settings.jsx'
 import Help from './Help.jsx'
+import FeatureRequests from './FeatureRequests.jsx'
 import Changelog from './Changelog.jsx'
 
 // The sections under More. Page is set for the ones that work in this version.
@@ -25,6 +26,8 @@ export const SECTIONS = [
     desc: 'Organisation profile, networks, services, record fields, notifications' },
   { id: 'billing', name: 'Billing', icon: <IconCard />,
     desc: 'Plan, usage (minutes, messages, numbers), invoices' },
+  { id: 'feature-requests', name: 'Feature requests', icon: <IconIdea />, Page: FeatureRequests,
+    desc: 'Ideas for Dialbase, and which are new, planned or done' },
   { id: 'changelog', name: 'Changelog', icon: <IconHistory />, Page: Changelog,
     desc: 'Every change made to Dialbase, newest first' },
   { id: 'help', name: 'Help & support', icon: <IconHelp />, Page: Help,

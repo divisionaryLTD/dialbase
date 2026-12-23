@@ -2,7 +2,7 @@
 //
 // POST /api/ai-search
 //   { query: "plumbers", location: "Chichester", networks: [{ id, name, services }],
-//     networkId?: "…", lookupWebsites?: true, pageToken?: "…" }
+//     area?: "PO" (the postcode area being searched, when it's known), networkId?: "…", lookupWebsites?: true, pageToken?: "…" }
 // → { results: [record suggestions], nextPageToken, ai: true|false }
 //
 // Uses Google Places API (Text Search) for the businesses, reads each business's
@@ -57,6 +57,7 @@ export default async function handler(req, res) {
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {})
   const query = String(body.query || '').trim().slice(0, 200)
   const location = String(body.location || '').trim().slice(0, 100)
+  const area = UK_POSTCODE_AREAS.includes(body.area) ? body.area : areaFor(location)
   const networks = Array.isArray(body.networks) ? body.networks.slice(0, 50) : []
   if (!query && !body.pageToken) return res.status(400).json({ error: 'Say what kind of business to look for.' })
 
@@ -79,7 +80,7 @@ export default async function handler(req, res) {
 
     let results = (gj.places || [])
       .filter((p) => p.businessStatus !== 'CLOSED_PERMANENTLY' && isUK(p))
-      .map((p) => fromPlace(p, areaFor(location)))
+      .map((p) => fromPlace(p, area))
 
     // 2. Each business's own website: email, possible contact name, text for the AI.
     if (body.lookupWebsites !== false) {

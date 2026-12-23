@@ -25,7 +25,7 @@ export default function Records() {
 
   const setParam = (k, v) => { const p = new URLSearchParams(params); v ? p.set(k, v) : p.delete(k); setParams(p, { replace: true }) }
 
-  const closeAi = () => { const p = new URLSearchParams(params); p.delete('ai'); p.delete('near'); setParams(p, { replace: true }) }
+  const closeAi = () => { const p = new URLSearchParams(params); p.delete('ai'); p.delete('near'); p.delete('areas'); setParams(p, { replace: true }) }
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -111,6 +111,7 @@ export default function Records() {
         <AiAddRecords
           defaultNetwork={networkId}
           defaultLocation={params.get('near') || ''}
+          defaultAreas={params.get('areas') || ''}
           onCancel={closeAi}
           onDone={(n) => { closeAi(); notify(`${n} ${n === 1 ? 'record' : 'records'} added`); reload() }}
         />

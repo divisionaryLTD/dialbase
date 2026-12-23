@@ -28,6 +28,7 @@ a { color: var(--primary-ink); }
 h1, h2, h3, p { margin: 0; }
 .page-title { font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -0.01em; }
 .section-title { font-size: 16px; line-height: 22px; font-weight: 700; }
+.section-title svg { width: 18px; height: 18px; flex: none; }
 .small { font-size: 13px; line-height: 18px; }
 .caption { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .muted { color: var(--ink-muted); }
@@ -295,6 +296,7 @@ tbody tr:hover { background: var(--surface-muted); }
 .areas .state.is-covered::before { background: #16a34a; }
 .areas .state.is-empty, .areas .state.is-used_up, .areas .state.is-only_new { color: var(--ink); font-weight: 500; }
 .areas .fill { text-align: right; padding-right: var(--space-3); }
+.areas thead th.fill { padding-right: var(--space-3); }
 @media (max-width: 1240px) {
   .table-wrap.areas { overflow: auto; max-height: calc(100vh - 160px); max-height: calc(100dvh - 160px); }
   .areas thead th:first-child { left: 0; z-index: 3; }

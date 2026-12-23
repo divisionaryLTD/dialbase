@@ -2,6 +2,35 @@
 export const CHANGELOG = [
   {
     date: '2026-12-23',
+    title: 'Feature requests',
+    changes: [
+      'New Feature requests section under More: note down ideas for Dialbase and mark each one New, Planned or Done.',
+      '"Copy list" copies the requests on screen, ready to paste elsewhere.',
+    ],
+  },
+  {
+    date: '2026-12-23',
+    title: 'Rescan areas',
+    changes: [
+      'Every area on the Areas screen now has a Rescan link, so you can look for more businesses in areas that already have some.',
+      '"Rescan all" at the top of the table searches every area shown. Filter first (like Only New) to rescan just those.',
+      'AI Add record has "Areas with under 10", to top up areas with only a few records.',
+      'AI Add record remembers your last search.',
+    ],
+  },
+  {
+    date: '2026-12-23',
+    title: 'AI Add record can search every area at once',
+    changes: [
+      'In AI Add record, choose "All 121 areas" (or type "All") to search every UK postcode area in one go. "Areas with no records" searches only your gaps, and you can type a list like "AB, PO, TS".',
+      'It shows how many Google searches it will use, and how far it has got. You can stop it, add what it has found, or carry on.',
+      'A business found in several areas is added once, covering all of them.',
+      'Fixed the oversized icon at the top of the AI Add record window.',
+      'Duplicate checks and Dashboard totals now count every record. Before, they could stop at 1,000.',
+    ],
+  },
+  {
+    date: '2026-12-23',
     title: 'AI Add record finds mobile businesses',
     changes: [
       'AI Add record now includes businesses that travel to customers and have no address on Google, like most mobile repairers. Before, Google left them out.',

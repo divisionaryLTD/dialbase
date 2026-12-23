@@ -41,6 +41,9 @@ export default function Areas() {
     .sort((a, b) => compare(a, b) * (dir === 'desc' ? -1 : 1) || a.area.localeCompare(b.area))
   const net = networkId ? `&network=${networkId}` : ''
 
+  // Opens AI Add record with these areas ready to search. Businesses already saved are left unticked there.
+  const scan = (list) => `/admin?ai=1&areas=${list.length === rows.length ? 'all' : list.join(',')}${net}`
+
   const head = (k, label, num) => (
     <th key={k} className={num ? 'num' : ''} aria-sort={sort === k ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}>
       <button onClick={() => sortBy(k)}>{label}<i aria-hidden="true">{sort === k ? (dir === 'asc' ? '↑' : '↓') : ''}</i></button>
@@ -82,7 +85,7 @@ export default function Areas() {
       <div className="table-wrap areas">
         <table>
           <thead>
-            <tr>{head('area', 'Area')}{head('state', 'Progress')}{head('total', 'Records', true)}{head('activity', 'Calls', true)}{STATUSES.map((s) => head(s.id, s.label, true))}<th><span className="sr-only">Fill the gap</span></th></tr>
+            <tr>{head('area', 'Area')}{head('state', 'Progress')}{head('total', 'Records', true)}{head('activity', 'Calls', true)}{STATUSES.map((s) => head(s.id, s.label, true))}<th className="fill">{shown.length > 0 && <Link to={scan(shown.map((r) => r.area))}>{shown.length === rows.length ? 'Rescan all' : `Rescan ${shown.length} ${shown.length === 1 ? 'area' : 'areas'}`}</Link>}</th></tr>
           </thead>
           <tbody>
             {!state && (
@@ -99,7 +102,7 @@ export default function Areas() {
                   <td className="num">{r.total ? <Link to={to} aria-label={`${r.area}: all ${r.total} records`}>{r.total}</Link> : <span className="zero">0</span>}</td>
                   <td className="num">{r.calls || <span className="zero">0</span>}</td>
                   {cells(r, to, r.area)}
-                  <td className="fill">{(r.state === 'empty' || r.state === 'used_up') && <Link to={`/admin?ai=1&near=${encodeURIComponent(r.name)}${net}`} aria-label={`Find businesses in ${r.name}`}>Find businesses</Link>}</td>
+                  <td className="fill"><Link to={scan([r.area])} aria-label={`${r.total ? 'Rescan' : 'Find businesses in'} ${r.name}`}>{r.total ? 'Rescan' : 'Find businesses'}</Link></td>
                 </tr>
               )
             })}

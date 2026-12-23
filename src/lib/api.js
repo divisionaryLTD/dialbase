@@ -36,6 +36,25 @@ function check({ data, error }) {
   return data
 }
 
+// Every row of a query. Supabase returns at most 1,000 rows per request, so this keeps asking
+// until there are no more. `query` must start a fresh query with a fixed order each time.
+async function allRows(query) {
+  const out = []
+  for (;;) {
+    const rows = check(await query().range(out.length, out.length + 999))
+    if (!rows.length) return out
+    out.push(...rows)
+  }
+}
+
+// Feature requests need their own table. Say so plainly if it hasn't been added in Supabase yet.
+function checkFeatures(res) {
+  if (res.error && (['42P01', 'PGRST205'].includes(res.error.code))) {
+    throw new Error('Feature requests aren\'t switched on yet. Run supabase/migrations/20261223000000_feature_requests.sql in Supabase, then reload this page.')
+  }
+  return check(res)
+}
+
 // Inserts records with their source (manual / ai_add / csv_import). If the source column
 // hasn't been added in Supabase yet (migration 20261220000000_record_source.sql), it saves without it.
 async function insertRecords(rows, finish) {
@@ -122,16 +141,10 @@ const remote = {
     if (s) q = q.or(['business_name', 'contact_name', 'phone', 'email', 'postcode'].map((f) => `${f}.ilike.%${s}%`).join(','))
     return check(await q).map(fromRow)
   },
-  // Every record, with just what the Areas breakdown needs. Supabase returns at most
-  // 1,000 rows per request, so this keeps asking until there are no more.
+  // Every record, with just what the Areas breakdown needs.
   async listForAreas() {
-    const out = []
-    for (;;) {
-      const rows = check(await supabase.from('records').select('id, status, district, areas, call_count, record_networks(network_id)')
-        .eq('org_id', needOrg()).order('id').range(out.length, out.length + 999))
-      if (!rows.length) return out
-      out.push(...rows.map(fromRow))
-    }
+    const org = needOrg()
+    return (await allRows(() => supabase.from('records').select('id, status, district, areas, call_count, record_networks(network_id)').eq('org_id', org).order('id'))).map(fromRow)
   },
   async getRecord(id) { return fromRow(check(await supabase.from('records').select(REC_SELECT).eq('id', id).single())) },
   async findDuplicates(name, exceptId) {
@@ -179,8 +192,8 @@ const remote = {
     return aiSearchRequest(params, data.session?.access_token)
   },
   async existingKeys() {
-    const rows = check(await supabase.from('records').select('business_name, phone').eq('org_id', needOrg()).limit(20000))
-    return keysOf(rows)
+    const org = needOrg()
+    return keysOf(await allRows(() => supabase.from('records').select('id, business_name, phone').eq('org_id', org).order('id')))
   },
   async addRecords(rows) {
     const org = needOrg()
@@ -221,12 +234,18 @@ const remote = {
     const org = needOrg()
     const start = new Date(); start.setHours(0, 0, 0, 0)
     const [recs, today, nets] = await Promise.all([
-      supabase.from('records').select('id,business_name,contact_name,phone,email,status,district,postcode,areas,next_call_at,last_called_at,on_tps,updated_at,created_at,call_count,record_networks(network_id,services)').eq('org_id', org).limit(10000),
+      allRows(() => supabase.from('records').select('id,business_name,contact_name,phone,email,status,district,postcode,areas,next_call_at,last_called_at,on_tps,updated_at,created_at,call_count,record_networks(network_id,services)').eq('org_id', org).order('id')),
       supabase.from('calls').select('outcome').eq('org_id', org).gte('created_at', start.toISOString()).limit(5000),
       supabase.from('networks').select('*, network_fields(*)').eq('org_id', org).order('name'),
     ])
-    return summarise(check(recs).map(fromRow), check(today), check(nets).map(netFromRow))
+    return summarise(recs.map(fromRow), check(today), check(nets).map(netFromRow))
   },
+
+  // feature requests: about Dialbase itself, so they show whichever organisation you're in
+  async listFeatures() { return checkFeatures(await supabase.from('feature_requests').select('*').order('created_at', { ascending: false })) },
+  async addFeature(f) { return checkFeatures(await supabase.from('feature_requests').insert({ title: f.title, details: f.details, org_id: needOrg() }).select().single()) },
+  async updateFeature(id, patch) { checkFeatures(await supabase.from('feature_requests').update(patch).eq('id', id)) },
+  async deleteFeature(id) { checkFeatures(await supabase.from('feature_requests').delete().eq('id', id)) },
 
   // settings
   async getSettings() {
@@ -424,6 +443,13 @@ const local = {
     const today = db().calls.filter((c) => c.org_id === needOrg() && c.created_at >= start.toISOString())
     return later(summarise(orgRecords(), today, db().networks.filter((n) => n.org_id === needOrg())))
   },
+  async listFeatures() { return later([...(db().features || [])].sort((a, b) => b.created_at.localeCompare(a.created_at))) },
+  async addFeature(f) {
+    const x = { id: uid(), org_id: needOrg(), title: f.title, details: f.details, status: 'new', created_at: new Date().toISOString() }
+    ;(db().features ||= []).push(x); commit(); return later(x)
+  },
+  async updateFeature(id, patch) { Object.assign(db().features.find((x) => x.id === id), patch); commit() },
+  async deleteFeature(id) { mem.features = db().features.filter((x) => x.id !== id); commit() },
   async getSettings() { return later(db().settings[needOrg()] || DEFAULT_SETTINGS) },
   async saveSettings(s) { mem.settings[needOrg()] = { ...s }; commit() },
 }
