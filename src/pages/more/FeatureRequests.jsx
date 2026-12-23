@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../lib/api.js'
+import { loadClaude } from '../../lib/claudeChats.js'
 import { useApp } from '../../App.jsx'
+import ClaudeBox from '../../components/ClaudeBox.jsx'
 
 const STAGES = [{ id: 'new', label: 'New' }, { id: 'planned', label: 'Planned' }, { id: 'done', label: 'Done' }]
 const LABEL = Object.fromEntries(STAGES.map((s) => [s.id, s.label]))
@@ -16,8 +18,10 @@ export default function FeatureRequests() {
   const [editing, setEditing] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [claude, setClaude] = useState(null) // { ready, chats }, or null if this person can't use it
 
   useEffect(() => { api.listFeatures().then(setRows).catch((e) => setError(e.message)) }, [])
+  useEffect(() => { loadClaude().then(setClaude, () => {}) }, [])
 
   async function run(fn) {
     setBusy(true); setError('')
@@ -86,6 +90,8 @@ export default function FeatureRequests() {
               <button className="btn ghost sm" disabled={busy} onClick={() => remove(r)}>Delete</button>
             </span>
           </div>
+          {claude && <ClaudeBox request={r} ready={claude.ready} chats={claude.chats.filter((c) => c.request_id === r.id)}
+            onSent={(chat) => { setClaude((s) => ({ ...s, chats: [chat, ...s.chats] })); notify('Claude has started') }} />}
         </div>
       )))}
     </div>
