@@ -1,6 +1,27 @@
 // Every change to the app gets an entry here, newest first. Shown in More → Changelog.
 export const CHANGELOG = [
   {
+    date: '2026-12-23',
+    title: 'Analytics: every area in one table',
+    changes: [
+      'Analytics now opens on Areas: all 121 UK postcode areas in one table, with how many records are at New, Callback, Interested, Joined, Verified, Not interested and Do not call.',
+      'Each area shows its progress: No records, None left to call, Only New, In progress or Covered. Tap one at the top to see just those areas.',
+      'Filter by network to see the gaps for one service, and tap any column heading to sort by it.',
+      'Tap a number to open those records. Areas with no one to call have "Find businesses", which opens AI Add record with the place filled in.',
+      'The pipeline and today\'s calls are now under Overview.',
+      'Filtering records by a postcode area (like PO) now also finds businesses based elsewhere that cover a district in it (like PO19).',
+    ],
+  },
+  {
+    date: '2026-12-22',
+    title: 'Dialbase Chrome extension',
+    changes: [
+      'New Chrome extension: phone numbers on Google and other websites get a Dialbase icon if they\'re already in your records, or a + to add them.',
+      'Records added with it show "Via extension" under Added, instead of "Manually", including ones added before this update.',
+      'The "Added by" filter on the records list has a "Via extension" option.',
+    ],
+  },
+  {
     date: '2026-12-19',
     title: 'AI Add record searches the UK only',
     changes: [

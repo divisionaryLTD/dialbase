@@ -39,11 +39,11 @@ Pick an outcome (keys 1–8 on desktop), add notes, then **Save & next call**. N
 
 **AI Add record** (Admin): type what kind of business and where, and Dialbase searches Google (Places API) for them, reads each business's website for an email and contact name, and uses AI to match them to your networks, services and areas covered. Tick the ones to add. Duplicates (same name or phone) are flagged. Records come in as New and not TPS-checked. It runs in `api/ai-search.js` on Vercel, so it needs the keys in step 2 below and doesn't run on `npm run dev` (use `vercel dev` locally).
 
-**More**: Analytics (pipeline and today's outcomes), Compliance (call hours, calling days, TPS/CTPS rule), Settings (account), and Help & support work now. Agents & automations, Phone system, Integrations, Team & users, Templates and Billing show as coming soon.
+**More**: Analytics (every postcode area by record status, with gaps; plus pipeline and today's outcomes), Compliance (call hours, calling days, TPS/CTPS rule), Settings (account), and Help & support work now. Agents & automations, Phone system, Integrations, Team & users, Templates and Billing show as coming soon.
 
 Without Supabase keys the app runs in **demo mode**: sample data, kept in that browser only.
 
-**Added by.** Each record saves how it was added (Manually, AI Add record or CSV import), shown in its details and filterable on the records list. Run `supabase/migrations/20261220000000_record_source.sql` in the SQL Editor to switch it on; until then records save as before without it.
+**Added by.** Each record saves how it was added (Manually, AI Add record, CSV import or Via extension), shown in its details and filterable on the records list. Run `supabase/migrations/20261220000000_record_source.sql` in the SQL Editor to switch it on; until then records save as before without it. Then run `supabase/migrations/20261222000000_chrome_extension_source.sql` so records added with the Chrome extension show "Via extension"; until then they save as "Manually".
 
 ## Run it locally
 

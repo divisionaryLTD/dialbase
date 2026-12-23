@@ -7,8 +7,8 @@ import Changelog from './Changelog.jsx'
 
 // The sections under More. Page is set for the ones that work in this version.
 export const SECTIONS = [
-  { id: 'analytics', name: 'Analytics', icon: <IconChart />, Page: Analytics,
-    desc: 'Pipeline speed, network completion over time, outreach performance, forecasts' },
+  { id: 'analytics', name: 'Analytics', icon: <IconChart />, Page: Analytics, wide: true,
+    desc: 'Records by postcode area and status, pipeline speed, network completion over time, outreach performance, forecasts' },
   { id: 'agents', name: 'Agents & automations', icon: <IconBot />,
     desc: 'Background bots and personas, trigger rules, activity log' },
   { id: 'phone', name: 'Phone system', icon: <IconPhone />,

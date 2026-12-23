@@ -261,3 +261,40 @@ tbody tr:hover { background: var(--surface-muted); }
 .badge.draft { background: var(--warning-tint); color: var(--warning-ink); border: 1px dashed var(--warning-ink); }
 .stat-link { color: inherit; text-decoration: none; }
 .stat-link:hover { border-color: var(--border-strong); }
+
+/* ---------- analytics: areas ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.table-wrap.areas { overflow: visible; }
+.areas table { border-collapse: separate; border-spacing: 0; }
+.areas tbody tr { cursor: default; }
+.areas thead th { position: sticky; top: 0; z-index: 2; padding: 0; }
+.areas thead th:first-child { border-top-left-radius: var(--radius-lg); }
+.areas thead th:last-child { border-top-right-radius: var(--radius-lg); }
+.areas thead button { width: 100%; min-height: 40px; padding: 0 var(--space-2); border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; white-space: nowrap; }
+.areas thead th:first-child button { padding-left: var(--space-3); }
+.areas thead button:hover, .areas thead th[aria-sort] { color: var(--ink); }
+.areas thead i { font-style: normal; margin-left: 4px; }
+.areas .num, .areas .num button { text-align: right; font-variant-numeric: tabular-nums; }
+.areas td { padding: 4px var(--space-2); height: 36px; font-size: 13px; white-space: nowrap; }
+.areas tbody th { padding: 4px var(--space-3); font-size: 13px; font-weight: 400; color: var(--ink); background: var(--surface); }
+.areas tbody th b { display: inline-block; min-width: 26px; }
+.areas tbody th span { color: var(--ink-muted); }
+.areas tbody tr:last-child th { border-bottom: 0; border-bottom-left-radius: var(--radius-lg); }
+.areas tbody tr:hover th { background: var(--surface-muted); }
+.areas tr.total th, .areas tr.total td { background: var(--surface-muted); font-weight: 600; border-bottom-color: var(--border-strong); }
+.areas .num .badge { min-width: 30px; min-height: 24px; justify-content: center; font-size: 13px; text-decoration: none; }
+.areas .num a.badge:hover { box-shadow: 0 0 0 1px currentColor; }
+.areas .num .badge.new { background: var(--border); }
+.areas .zero { color: var(--ink-muted); opacity: .55; padding: 0 8px; }
+.areas .state { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.areas .state.is-empty, .areas .state.is-used_up { color: var(--danger); }
+.areas .state.is-only_new { color: var(--warning-ink); }
+.areas .state.is-progress { color: var(--primary-ink); }
+.areas .state.is-covered { color: var(--success-ink); }
+.areas .fill { text-align: right; padding-right: var(--space-3); }
+@media (max-width: 1240px) {
+  .table-wrap.areas { overflow: auto; max-height: calc(100vh - 160px); max-height: calc(100dvh - 160px); }
+  .areas thead th:first-child { left: 0; z-index: 3; }
+  .areas tbody th { position: sticky; left: 0; z-index: 1; border-right: 1px solid var(--border); }
+}
+@media (max-width: 820px) { .areas tbody th { max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }

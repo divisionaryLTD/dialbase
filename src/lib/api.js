@@ -4,7 +4,7 @@
 //
 // Everything is scoped to the current organisation: call api.setOrg(id) after sign-in.
 import { createClient } from '@supabase/supabase-js'
-import { QUEUE_STATUSES, JOINED_STATUSES, DEFAULT_SETTINGS, applyOutcome, districtOf, isDraft, isAnswered, isPostcodeArea, coversTarget } from './constants.js'
+import { QUEUE_STATUSES, JOINED_STATUSES, DEFAULT_SETTINGS, applyOutcome, districtOf, isDraft, isAnswered, isPostcodeArea, coversTarget, districtsIn } from './constants.js'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -116,11 +116,22 @@ const remote = {
     if (status) q = q.eq('status', status)
     if (draft) q = q.eq('is_draft', true)
     if (source) q = q.eq('source', source)
-    if (district && isPostcodeArea(district)) q = q.or(`district.match.^${district}[0-9],areas.cs.{${district}}`)
+    if (district && isPostcodeArea(district)) q = q.or(`district.eq.${district},district.match.^${district}[0-9],areas.ov.{${districtsIn(district).join(',')}}`)
     else if (district) q = q.or(`district.eq.${district},areas.cs.{${district}}`)
     const s = search.trim().replace(/[%,()]/g, ' ')
     if (s) q = q.or(['business_name', 'contact_name', 'phone', 'email', 'postcode'].map((f) => `${f}.ilike.%${s}%`).join(','))
     return check(await q).map(fromRow)
+  },
+  // Every record, with just what the Areas breakdown needs. Supabase returns at most
+  // 1,000 rows per request, so this keeps asking until there are no more.
+  async listForAreas() {
+    const out = []
+    for (;;) {
+      const rows = check(await supabase.from('records').select('id, status, district, areas, record_networks(network_id)')
+        .eq('org_id', needOrg()).order('id').range(out.length, out.length + 999))
+      if (!rows.length) return out
+      out.push(...rows.map(fromRow))
+    }
   },
   async getRecord(id) { return fromRow(check(await supabase.from('records').select(REC_SELECT).eq('id', id).single())) },
   async findDuplicates(name, exceptId) {
@@ -348,6 +359,7 @@ const local = {
       .filter((r) => !s || ['business_name', 'contact_name', 'phone', 'email', 'postcode'].some((f) => (r[f] || '').toLowerCase().includes(s)))
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at)))
   },
+  async listForAreas() { return later(orgRecords()) },
   async getRecord(id) {
     const r = db().records.find((x) => x.id === id && x.org_id === needOrg())
     if (!r) throw new Error('Record not found')

@@ -1,9 +1,24 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../../lib/api.js'
 import { OUTCOME_LABEL, STATUSES } from '../../lib/constants.js'
+import Areas from './Areas.jsx'
 
 export default function Analytics() {
+  const [params] = useSearchParams()
+  const overview = params.get('view') === 'overview'
+  return (
+    <>
+      <nav className="tabs-line" aria-label="Analytics views">
+        <Link to="/more/analytics" replace className={overview ? '' : 'active'} aria-current={overview ? undefined : 'page'}>Areas</Link>
+        <Link to="/more/analytics?view=overview" replace className={overview ? 'active' : ''} aria-current={overview ? 'page' : undefined}>Overview</Link>
+      </nav>
+      {overview ? <Overview /> : <Areas />}
+    </>
+  )
+}
+
+function Overview() {
   const [s, setS] = useState(null)
   const [error, setError] = useState('')
   useEffect(() => { api.stats().then(setS).catch((e) => setError(e.message)) }, [])

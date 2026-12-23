@@ -13,6 +13,7 @@ export const SOURCES = [
   { id: 'manual', label: 'Manually' },
   { id: 'ai_add', label: 'AI Add record' },
   { id: 'csv_import', label: 'CSV import' },
+  { id: 'chrome_extension', label: 'Via extension' },
 ]
 export const SOURCE_LABEL = Object.fromEntries(SOURCES.map((s) => [s.id, s.label]))
 
@@ -135,6 +136,29 @@ export const UK_POSTCODE_AREAS = [
   'ZE',
 ]
 
+// The main town or part of the country for each postcode area.
+export const AREA_NAMES = {
+  AB: 'Aberdeen', AL: 'St Albans', B: 'Birmingham', BA: 'Bath', BB: 'Blackburn', BD: 'Bradford', BH: 'Bournemouth',
+  BL: 'Bolton', BN: 'Brighton', BR: 'Bromley', BS: 'Bristol', BT: 'Belfast', CA: 'Carlisle', CB: 'Cambridge',
+  CF: 'Cardiff', CH: 'Chester', CM: 'Chelmsford', CO: 'Colchester', CR: 'Croydon', CT: 'Canterbury', CV: 'Coventry',
+  CW: 'Crewe', DA: 'Dartford', DD: 'Dundee', DE: 'Derby', DG: 'Dumfries', DH: 'Durham', DL: 'Darlington',
+  DN: 'Doncaster', DT: 'Dorchester', DY: 'Dudley', E: 'East London', EC: 'Central London (EC)', EH: 'Edinburgh',
+  EN: 'Enfield', EX: 'Exeter', FK: 'Falkirk', FY: 'Blackpool', G: 'Glasgow', GL: 'Gloucester', GU: 'Guildford',
+  HA: 'Harrow', HD: 'Huddersfield', HG: 'Harrogate', HP: 'Hemel Hempstead', HR: 'Hereford', HS: 'Outer Hebrides',
+  HU: 'Hull', HX: 'Halifax', IG: 'Ilford', IP: 'Ipswich', IV: 'Inverness', KA: 'Kilmarnock',
+  KT: 'Kingston upon Thames', KW: 'Kirkwall', KY: 'Kirkcaldy', L: 'Liverpool', LA: 'Lancaster',
+  LD: 'Llandrindod Wells', LE: 'Leicester', LL: 'Llandudno', LN: 'Lincoln', LS: 'Leeds', LU: 'Luton', M: 'Manchester',
+  ME: 'Medway', MK: 'Milton Keynes', ML: 'Motherwell', N: 'North London', NE: 'Newcastle upon Tyne', NG: 'Nottingham',
+  NN: 'Northampton', NP: 'Newport', NR: 'Norwich', NW: 'North West London', OL: 'Oldham', OX: 'Oxford', PA: 'Paisley',
+  PE: 'Peterborough', PH: 'Perth', PL: 'Plymouth', PO: 'Portsmouth', PR: 'Preston', RG: 'Reading', RH: 'Redhill',
+  RM: 'Romford', S: 'Sheffield', SA: 'Swansea', SE: 'South East London', SG: 'Stevenage', SK: 'Stockport',
+  SL: 'Slough', SM: 'Sutton', SN: 'Swindon', SO: 'Southampton', SP: 'Salisbury', SR: 'Sunderland',
+  SS: 'Southend-on-Sea', ST: 'Stoke-on-Trent', SW: 'South West London', SY: 'Shrewsbury', TA: 'Taunton',
+  TD: 'Galashiels', TF: 'Telford', TN: 'Tonbridge', TQ: 'Torquay', TR: 'Truro', TS: 'Teesside', TW: 'Twickenham',
+  UB: 'Uxbridge', W: 'West London', WA: 'Warrington', WC: 'Central London (WC)', WD: 'Watford', WF: 'Wakefield',
+  WN: 'Wigan', WR: 'Worcester', WS: 'Walsall', WV: 'Wolverhampton', YO: 'York', ZE: 'Shetland',
+}
+
 // Words that mean "every UK postcode area" when typed into target districts.
 export const NATIONAL_WORDS = ['NATIONAL', 'ALL', 'UK', 'NATIONWIDE']
 
@@ -161,3 +185,51 @@ export function expandTargets(list) {
 }
 
 export const isNational = (list) => UK_POSTCODE_AREAS.every((a) => (list || []).includes(a))
+
+// The postcode area of a district or area code (PO19 → PO), or '' if it isn't shaped like one.
+// Stricter than areaOf, so text typed into a postcode box ("None") isn't counted as an area.
+export const strictAreaOf = (code) => ((code || '').trim().toUpperCase().match(/^([A-Z]{1,2})(?=\d|$)/) || ['', ''])[1]
+
+// Every district code an area could contain (PO → PO, PO0 … PO99, and PO1A … PO9Z for places like SW1A).
+// Lets the database find records covering any district in an area.
+export function districtsIn(area) {
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
+  const lettered = ['E', 'EC', 'N', 'NW', 'SE', 'SW', 'W', 'WC'].includes(area)
+    ? [1, 2, 3, 4].flatMap((n) => letters.map((l) => `${area}${n}${l}`)) : []
+  return [area, ...Array.from({ length: 100 }, (_, i) => `${area}${i}`), ...lettered]
+}
+
+// Where an area has got to, from its record counts by status.
+export const AREA_STATES = [
+  { id: 'empty', label: 'No records', hint: 'nobody found yet' },
+  { id: 'used_up', label: 'None left to call', hint: 'everyone is Not interested or Do not call' },
+  { id: 'only_new', label: 'Only New', hint: 'records added, nobody moved on yet' },
+  { id: 'progress', label: 'In progress', hint: 'some Callback or Interested, nobody joined' },
+  { id: 'covered', label: 'Covered', hint: 'at least one Joined or Verified' },
+]
+export function areaState(c) {
+  if (!c.total) return 'empty'
+  if (c.joined || c.verified) return 'covered'
+  if (c.callback || c.interested) return 'progress'
+  if (!c.new) return 'used_up'
+  return c.new === c.total ? 'only_new' : 'progress'
+}
+
+// Counts records by postcode area and status. A record counts in the area it's based in and in
+// every area it covers, the same rule the records list uses for its area filter.
+export function areaBreakdown(records, networkId = '') {
+  const blank = () => ({ total: 0, ...Object.fromEntries(STATUSES.map((s) => [s.id, 0])) })
+  const add = (c, r) => { c.total++; c[r.status]++ }
+  const areas = Object.fromEntries(UK_POSTCODE_AREAS.map((a) => [a, blank()]))
+  const all = blank()
+  const unplaced = blank()
+  for (const r of records) {
+    if (networkId && !(r.networks || []).some((l) => l.network_id === networkId)) continue
+    add(all, r)
+    const codes = new Set([r.district, ...(r.areas || [])].map(strictAreaOf).filter((a) => areas[a]))
+    if (!codes.size) add(unplaced, r)
+    for (const a of codes) add(areas[a], r)
+  }
+  const rows = UK_POSTCODE_AREAS.map((area) => ({ area, name: AREA_NAMES[area], ...areas[area], state: areaState(areas[area]) }))
+  return { rows, all, unplaced }
+}

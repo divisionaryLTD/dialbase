@@ -4,10 +4,10 @@ import { useApp } from '../App.jsx'
 import { IconSparkle } from './Icons.jsx'
 
 // AI Add record: search Google for businesses, let AI fill in the records, pick which to add.
-export default function AiAddRecords({ onDone, onCancel, defaultNetwork = '' }) {
+export default function AiAddRecords({ onDone, onCancel, defaultNetwork = '', defaultLocation = '' }) {
   const { networks } = useApp()
   const [query, setQuery] = useState('')
-  const [location, setLocation] = useState('')
+  const [location, setLocation] = useState(defaultLocation)
   const [networkId, setNetworkId] = useState(defaultNetwork)
   const [lookupWebsites, setLookupWebsites] = useState(true)
   const [results, setResults] = useState(null)

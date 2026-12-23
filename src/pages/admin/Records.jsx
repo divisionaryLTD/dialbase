@@ -25,6 +25,8 @@ export default function Records() {
 
   const setParam = (k, v) => { const p = new URLSearchParams(params); v ? p.set(k, v) : p.delete(k); setParams(p, { replace: true }) }
 
+  const closeAi = () => { const p = new URLSearchParams(params); p.delete('ai'); p.delete('near'); setParams(p, { replace: true }) }
+
   useEffect(() => {
     const t = setTimeout(() => {
       api.listRecords({ search, status, district, networkId, draft, source }).then(setRows).catch((e) => setError(e.message))
@@ -108,8 +110,9 @@ export default function Records() {
       {params.get('ai') && (
         <AiAddRecords
           defaultNetwork={networkId}
-          onCancel={() => setParam('ai', '')}
-          onDone={(n) => { setParam('ai', ''); notify(`${n} ${n === 1 ? 'record' : 'records'} added`); reload() }}
+          defaultLocation={params.get('near') || ''}
+          onCancel={closeAi}
+          onDone={(n) => { closeAi(); notify(`${n} ${n === 1 ? 'record' : 'records'} added`); reload() }}
         />
       )}
       {params.get('import') && (
