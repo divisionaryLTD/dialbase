@@ -2,6 +2,23 @@
 export const CHANGELOG = [
   {
     date: '2026-12-23',
+    title: 'AI Add record finds mobile businesses',
+    changes: [
+      'AI Add record now includes businesses that travel to customers and have no address on Google, like most mobile repairers. Before, Google left them out.',
+      'Those businesses are put in the postcode area you searched for, so they count on the Areas screen.',
+    ],
+  },
+  {
+    date: '2026-12-23',
+    title: 'Chrome extension fills in more for you',
+    changes: [
+      'Adding a business from Google now fills in its postcode district from the map pin, or the area you searched for if there\'s no pin.',
+      'The note now includes your search term, like "Found on Google Maps. Search term: \'appliance repair aberdeen\'".',
+      'The extension has the new Dialbase icon with the light blue centre.',
+    ],
+  },
+  {
+    date: '2026-12-23',
     title: 'New browser tab icon',
     changes: ['The Dialbase icon in your browser tab now has the light blue centre, matching the full logo mark.'],
   },

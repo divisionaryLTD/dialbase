@@ -15,6 +15,7 @@
 //   ANTHROPIC_MODEL        optional. Defaults to claude-haiku-5-5.
 //   VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY  when set, only signed-in users can search.
 import { createClient } from '@supabase/supabase-js'
+import { AREA_NAMES, UK_POSTCODE_AREAS, strictAreaOf } from '../src/lib/constants.js'
 
 export const config = { maxDuration: 60 }
 
@@ -28,9 +29,11 @@ const FIELDS = [
 const UA = 'Mozilla/5.0 (compatible; DialbaseBot/1.0; +https://dialbase.com)'
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi
 const BAD_EMAIL = /\.(png|jpe?g|gif|svg|webp)$|example\.|sentry|wixpress|godaddy|domain\.com|yourdomain|email\.com$/i
-// Search only inside the UK (Great Britain and Northern Ireland, with Shetland).
+// Favour the UK (Great Britain and Northern Ireland, with Shetland). This is a bias, not a hard limit, because
+// mobile businesses have no location on Google and a limit could drop them. isUK() removes anything abroad.
 const UK_BOX = { rectangle: { low: { latitude: 49.8, longitude: -8.7 }, high: { latitude: 60.9, longitude: 1.8 } } }
-const isUK = (addr) => !addr || /(,\s*(UK|United Kingdom)\s*$)|\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i.test(addr)
+const isUK = (p) => (p.formattedAddress ? ukAddress(p.formattedAddress) : !p.internationalPhoneNumber || p.internationalPhoneNumber.startsWith('+44'))
+const ukAddress = (addr) => /(,\s*(UK|United Kingdom)\s*$)|\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i.test(addr)
 const POSTCODE_RE = /\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/i
 
 export default async function handler(req, res) {
@@ -65,7 +68,9 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         textQuery: `${query}${location ? ` in ${location}` : ''}, UK`,
         regionCode: 'GB', languageCode: 'en-GB', pageSize: 20,
-        locationRestriction: UK_BOX,
+        locationBias: UK_BOX,
+        // Mobile businesses with no shopfront, like most repairers. Google leaves them out unless asked.
+        includePureServiceAreaBusinesses: true,
         ...(body.pageToken ? { pageToken: body.pageToken } : {}),
       }),
     })
@@ -73,8 +78,8 @@ export default async function handler(req, res) {
     if (!g.ok) return res.status(502).json({ error: `Google search failed: ${gj.error?.message || g.statusText}` })
 
     let results = (gj.places || [])
-      .filter((p) => p.businessStatus !== 'CLOSED_PERMANENTLY' && isUK(p.formattedAddress))
-      .map(fromPlace)
+      .filter((p) => p.businessStatus !== 'CLOSED_PERMANENTLY' && isUK(p))
+      .map((p) => fromPlace(p, areaFor(location)))
 
     // 2. Each business's own website: email, possible contact name, text for the AI.
     if (body.lookupWebsites !== false) {
@@ -103,7 +108,14 @@ export default async function handler(req, res) {
   }
 }
 
-function fromPlace(p) {
+// The postcode area for what was typed in "Where?": a postcode or district (TS12 → TS), or an area's main town (Aberdeen → AB).
+function areaFor(location) {
+  const t = location.trim().toLowerCase()
+  const code = strictAreaOf(t)
+  return UK_POSTCODE_AREAS.includes(code) ? code : UK_POSTCODE_AREAS.find((a) => AREA_NAMES[a].toLowerCase() === t) || ''
+}
+
+function fromPlace(p, searchedArea) {
   const comp = (type) => (p.addressComponents || []).find((c) => (c.types || []).includes(type))
   let postcode = comp('postal_code')?.longText || (p.formattedAddress?.match(POSTCODE_RE) || [])[0] || null
   if (postcode) postcode = postcode.toUpperCase().replace(POSTCODE_RE, '$1 $2')
@@ -122,7 +134,8 @@ function fromPlace(p) {
     email: null,
     network_ids: [],
     services: {},
-    areas: postcode ? [postcode.split(' ')[0]] : [],
+    // No address means it travels to customers, so it counts in the area that was searched.
+    areas: postcode ? [postcode.split(' ')[0]] : !p.formattedAddress && searchedArea ? [searchedArea] : [],
     relevant: true,
   }
 }
@@ -178,7 +191,7 @@ For each business return:
 - "services": object of network id -> services it offers, using ONLY that network's service names
 - "contact_name": the owner's or main contact's full name ONLY if the website text plainly states it, else null. Never guess.
 - "email": the best general business email from emails_found, or null. Never invent one.
-- "areas": UK postcode districts (like PO19) or areas (like PO) the website says it covers; include its own district. [] if unknown.
+- "areas": UK postcode districts (like PO19) or areas (like PO) the website says it covers; include its own district. If a business has no address, it travels to customers: include the postcode area (letters only) of the place searched for. [] if unknown.
 
 Reply with only a JSON array, one object per business, in the same order, each with an "i" field.`
 
