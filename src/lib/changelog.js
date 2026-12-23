@@ -2,6 +2,11 @@
 export const CHANGELOG = [
   {
     date: '2026-12-23',
+    title: 'New browser tab icon',
+    changes: ['The Dialbase icon in your browser tab now has the light blue centre, matching the full logo mark.'],
+  },
+  {
+    date: '2026-12-23',
     title: 'Analytics: every area in one table',
     changes: [
       'Analytics now opens on Areas: all 121 UK postcode areas in one table, with how many records are at New, Callback, Interested, Joined, Verified, Not interested and Do not call.',
