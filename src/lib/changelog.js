@@ -4,6 +4,13 @@
 export const CHANGELOG = [
   {
     date: '2026-12-24',
+    title: 'Full-width layout',
+    changes: [
+      { type: 'improved', text: 'On a computer, every page now uses the full width of the screen.' },
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: 'Changelog labels',
     changes: [
       { type: 'improved', text: 'Every Changelog line is labelled again as New, Improved or Fixed, so you can see at a glance what was added and what was changed.' },

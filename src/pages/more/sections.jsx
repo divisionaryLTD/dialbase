@@ -8,7 +8,7 @@ import Changelog from './Changelog.jsx'
 
 // The sections under More. Page is set for the ones that work in this version.
 export const SECTIONS = [
-  { id: 'analytics', name: 'Analytics', icon: <IconChart />, Page: Analytics, wide: true,
+  { id: 'analytics', name: 'Analytics', icon: <IconChart />, Page: Analytics,
     desc: 'Records by postcode area and status, pipeline speed, network completion over time, outreach performance, forecasts' },
   { id: 'agents', name: 'Agents & automations', icon: <IconBot />,
     desc: 'Background bots and personas, trigger rules, activity log' },
@@ -26,7 +26,7 @@ export const SECTIONS = [
     desc: 'Organisation profile, networks, services, record fields, notifications' },
   { id: 'billing', name: 'Billing', icon: <IconCard />,
     desc: 'Plan, usage (minutes, messages, numbers), invoices' },
-  { id: 'features', name: 'Features', icon: <IconIdea />, Page: Features, wide: true,
+  { id: 'features', name: 'Features', icon: <IconIdea />, Page: Features,
     desc: 'Everything Dialbase does, with your ratings and notes, and your feature requests' },
   { id: 'changelog', name: 'Changelog', icon: <IconHistory />, Page: Changelog,
     desc: 'Every change made to Dialbase, newest first' },
