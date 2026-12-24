@@ -1,26 +1,45 @@
-// 2px stroke line icons, per the design system.
-const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', viewBox: '0 0 24 24', 'aria-hidden': true }
+const I = ({ d, size = 20, sw = 2, children }) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round">
+    {d ? <path d={d} /> : children}
+  </svg>
+)
+export const IconHome = () => <I d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z" />
+export const IconAdmin = () => <I d="M9 3h6v4H9zM6 5h12v16H6zM9 12h6M9 16h4" />
+export const IconMore = () => <I d="M4 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0" />
+export const IconLeft = () => <I size={18} sw={2.2} d="M15 18l-6-6 6-6" />
+export const IconRight = () => <I size={18} sw={2.2} d="M9 18l6-6-6-6" />
+export const IconChevron = () => <I size={18} d="M6 9l6 6 6-6" />
+export const IconMoon = () => <I size={18} d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+export const IconSun = () => <I size={18}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></I>
+const S = (d) => () => <I sw={1.8} d={d} />
+export const SectionIcons = {
+  artifacts: S('M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'),
+  apps: S('M5 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM16 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM16 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z'),
+  launch: S('M12 2c4 2.5 5.5 6 5.5 9.5L15 16H9l-2.5-4.5C6.5 8 8 4.5 12 2zM12 8.5h.01M9 16l-3.5 3v-5M15 16l3.5 3v-5M12 19v3'),
+  items: S('M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM7 9l2 2 3-3M7 15h.01M11 15h6M14 10h3'),
+  analytics: S('M3 3v18h18M7 16v-4M12 16V8M17 16v-7'),
+  agents: S('M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM12 8V4M9 14h.01M15 14h.01'),
+  integrations: S('M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4'),
+  calendar: S('M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM16 2v4M8 2v4M3 10h18'),
+  documents: S('M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h6'),
+  notes: S('M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z'),
+  tools: S('M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h8'),
+  settings: S('M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1'),
+  features: S('m12 2.8 2.8 5.8 6.4.9-4.6 4.4 1.1 6.3L12 17.2l-5.7 3 1.1-6.3-4.6-4.4 6.4-.9z'),
+  changelog: S('M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2'),
+}
 
-export const IconHome = () => <svg {...P}><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>
-export const IconPhone = () => <svg {...P}><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg>
-export const IconList = () => <svg {...P}><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg>
-export const IconSettings = () => <svg {...P}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1" /></svg>
-export const IconPlus = () => <svg {...P}><path d="M12 5v14M5 12h14" /></svg>
-export const IconUpload = () => <svg {...P}><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" /></svg>
-export const IconCheck = () => <svg {...P}><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
-export const IconAlert = () => <svg {...P}><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" /></svg>
-export const IconSkip = () => <svg {...P}><path d="m5 5 8 7-8 7zM19 5v14" /></svg>
-export const IconBack = () => <svg {...P}><path d="M15 18l-6-6 6-6" /></svg>
-export const IconAdmin = () => <svg {...P}><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></svg>
-export const IconMore = () => <svg {...P}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
-export const IconChart = () => <svg {...P}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
-export const IconBot = () => <svg {...P}><rect x="4" y="8" width="16" height="12" rx="3" /><path d="M12 8V4M9 14h.01M15 14h.01" /></svg>
-export const IconPlug = () => <svg {...P}><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4" /></svg>
-export const IconShield = () => <svg {...P}><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg>
-export const IconUsers = () => <svg {...P}><circle cx="9" cy="8" r="3.5" /><path d="M2 20c.8-3.5 3.6-5 7-5s6.2 1.5 7 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.4 2.2 4 5" /></svg>
-export const IconFile = () => <svg {...P}><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M8 13h8M8 17h6" /></svg>
-export const IconCard = () => <svg {...P}><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></svg>
-export const IconHelp = () => <svg {...P}><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01" /></svg>
-export const IconIdea = () => <svg {...P}><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.7c.6.5.8 1.1.8 1.8h6c0-.7.2-1.3.8-1.8A6 6 0 0 0 12 3" /></svg>
-export const IconHistory = () => <svg {...P}><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" /></svg>
-export const IconSparkle = () => <svg {...P}><path d="M12 3l1.8 4.9L19 10l-5.2 2.1L12 17l-1.8-4.9L5 10l5.2-2.1zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8zM5 2l.6 1.4L7 4l-1.4.6L5 6l-.6-1.4L3 4l1.4-.6z" /></svg>
+// The rounded "E" in the hexagon. The hexagon is black in Day mode and white in Night mode.
+export function Hex({ size = 36 }) {
+  return (
+    <svg className="hexlogo" role="img" aria-label="Endometer" width={size} height={size} viewBox="0 0 100 100">
+      <defs>
+        <linearGradient id="hexE" gradientUnits="userSpaceOnUse" x1="0" y1="27" x2="0" y2="73">
+          <stop offset="0" stopColor="#2bff3a" /><stop offset="0.28" stopColor="#2bff3a" /><stop offset="0.36" stopColor="#00c8ff" /><stop offset="0.64" stopColor="#1e7bff" /><stop offset="0.72" stopColor="#ff2050" /><stop offset="1" stopColor="#ff0a2a" />
+        </linearGradient>
+      </defs>
+      <polygon points="50,6 89,28.5 89,71.5 50,94 11,71.5 11,28.5" strokeWidth="10" strokeLinejoin="round" />
+      <path d="M37 30H64V34H42.5V48H61V52H42.5V66H64V70H37Z" fill="url(#hexE)" stroke="url(#hexE)" strokeWidth="6" strokeLinejoin="round" />
+    </svg>
+  )
+}

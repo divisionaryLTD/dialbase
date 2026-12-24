@@ -7,7 +7,7 @@
 //
 // Environment variables (Vercel → Settings → Environment Variables). Never put VITE_ in front of these:
 // that would publish them to every visitor.
-//   CLAUDE_ALLOWED_EMAILS  who can use it: Dialbase sign-in emails, separated by commas. Empty means nobody.
+//   CLAUDE_ALLOWED_EMAILS  who can use it: Endometer sign-in emails, separated by commas. Empty means nobody.
 //   CLAUDE_TASK_URL        the scheduled task's Fire URL
 //   CLAUDE_TASK_TOKEN      the scheduled task's token
 import { createClient } from '@supabase/supabase-js'
@@ -49,7 +49,7 @@ export default async function handler(req, res) {
 
   // Check the table is there before starting a chat, so its link has somewhere to go.
   const table = await sb.from('claude_chats').select('id').limit(1)
-  if (table.error) return res.status(501).json({ error: 'Run supabase/migrations/20261223020000_claude_chats.sql in Supabase first, then try again.' })
+  if (table.error) return res.status(501).json({ error: 'Run supabase/migrations/20261224000000_features.sql in Supabase first, then try again.' })
   const found = await sb.from('feature_requests').select('id, title, details').eq('id', body.requestId).maybeSingle()
   if (found.error) return res.status(502).json({ error: 'Couldn\'t load that request. Try again.' })
   if (!found.data) return res.status(404).json({ error: 'That request no longer exists.' })

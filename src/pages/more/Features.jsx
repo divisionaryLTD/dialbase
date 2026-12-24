@@ -9,13 +9,14 @@ export default function Features() {
   const [params] = useSearchParams()
   const requests = params.get('view') === 'requests'
   return (
-    <>
+    <div className="page">
+      <div><Link className="back" to="/more">← More</Link><h1>Features</h1><p className="sub">Everything Endometer does, with your ratings and notes, and your feature requests</p></div>
       <nav className="tabs-line" aria-label="Features sections">
         <Link to="/more/features" replace className={requests ? '' : 'active'} aria-current={requests ? undefined : 'page'}>Features</Link>
         <Link to="/more/features?view=requests" replace className={requests ? 'active' : ''} aria-current={requests ? 'page' : undefined}>Feature requests</Link>
       </nav>
       {requests ? <FeatureRequests /> : <FeatureList />}
-    </>
+    </div>
   )
 }
 
@@ -42,11 +43,11 @@ function FeatureList() {
   return (
     <div className="stack">
       {error && <div className="error" role="alert">{error}</div>}
-      <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
+      <div className="row wrap between" style={{ gap: 12 }}>
         <div className="chips" style={{ flex: '1 1 480px' }}>
-          <button className={`chip ${!group ? 'on' : ''}`} aria-pressed={!group} onClick={() => setGroup('')}>All {FEATURES.length}</button>
-          {FEATURE_GROUPS.map((g) => <button key={g.name} className={`chip ${group === g.name ? 'on' : ''}`} aria-pressed={group === g.name} onClick={() => setGroup(g.name)}>{g.name} {g.features.length}</button>)}
-          <button className={`chip ${group === 'unrated' ? 'on' : ''}`} aria-pressed={group === 'unrated'} onClick={() => setGroup('unrated')}>Not rated {FEATURES.filter((f) => !rated(saved[f.id])).length}</button>
+          <button aria-pressed={!group} onClick={() => setGroup('')}>All {FEATURES.length}</button>
+          {FEATURE_GROUPS.map((g) => <button key={g.name} aria-pressed={group === g.name} onClick={() => setGroup(g.name)}>{g.name} {g.features.length}</button>)}
+          <button aria-pressed={group === 'unrated'} onClick={() => setGroup('unrated')}>Not rated {FEATURES.filter((f) => !rated(saved[f.id])).length}</button>
         </div>
         <select className="input" style={{ width: 'auto' }} aria-label="Order" value={order} onChange={(e) => setOrder(e.target.value)}>
           <option value="">Order: Section</option>
@@ -54,14 +55,14 @@ function FeatureList() {
           <option value="high">Order: Highest rated</option>
         </select>
       </div>
-      {rows.length === 0 ? <div className="card empty"><p className="small muted">Every feature has a rating.</p></div> : (
+      {rows.length === 0 ? <div className="card"><p className="empty">Every feature has a rating.</p></div> : (
         <div className="table-wrap features">
           <table>
             <thead><tr><th>Feature</th><th className="hide-mobile">Section</th><th>Rating</th><th className="hide-mobile">Notes</th></tr></thead>
             <tbody>
               {rows.map((f) => (
                 <tr key={f.id} onClick={() => setOpen(f)}>
-                  <td><button type="button" className="feature-name" aria-haspopup="dialog">{f.name}</button><div className="caption">{f.desc}</div></td>
+                  <td><button type="button" className="feature-name" aria-haspopup="dialog">{f.name}</button><div className="small muted">{f.desc}</div></td>
                   <td className="small hide-mobile" style={{ whiteSpace: 'nowrap' }}>{f.group}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{rated(saved[f.id]) ? <Stars value={saved[f.id].rating} /> : <span className="small muted">Not rated</span>}</td>
                   <td className="small hide-mobile"><div className="feature-note">{saved[f.id]?.notes || <span className="muted">—</span>}</div></td>
@@ -111,12 +112,12 @@ function FeaturePane({ feature, saved, onSave, onClose }) {
       <form className="modal" style={{ maxWidth: 520 }} role="dialog" aria-modal="true" aria-labelledby="feature-title" onSubmit={save}>
         <div className="stack" style={{ gap: 6 }}>
           <span className="caption">{feature.group}</span>
-          <h2 id="feature-title" className="section-title" style={{ fontSize: 18 }}>{feature.name}</h2>
-          <p className="small muted">{feature.desc}</p>
-          {feature.to && <Link className="small" to={feature.to} style={{ alignSelf: 'flex-start' }} onClick={(e) => { if (changed && !window.confirm('Leave without saving your changes?')) e.preventDefault(); else onClose() }}>Open it in Dialbase</Link>}
+          <h2 id="feature-title" style={{ fontSize: 18 }}>{feature.name}</h2>
+          <p className="small muted" style={{ margin: 0 }}>{feature.desc}</p>
+          {feature.to && <Link className="small" to={feature.to} style={{ alignSelf: 'flex-start' }} onClick={(e) => { if (changed && !window.confirm('Leave without saving your changes?')) e.preventDefault(); else onClose() }}>Open it in Endometer</Link>}
         </div>
         <div className="field"><span id="rating-label">Your rating</span>
-          <div className="row" style={{ gap: 12 }}>
+          <div className="row wrap" style={{ gap: 12 }}>
             <div className="rate" role="radiogroup" aria-labelledby="rating-label" onMouseLeave={() => setHover(null)}>
               <button type="button" role="radio" aria-checked={rating === 0} aria-label="0 stars" className={`zero-star ${rating === 0 ? 'on' : ''}`} onMouseEnter={() => setHover(0)} onClick={() => setRating(0)}>0</button>
               {[1, 2, 3, 4, 5].map((n) => (
@@ -130,7 +131,7 @@ function FeaturePane({ feature, saved, onSave, onClose }) {
         <label className="field"><span>Notes</span>
           <textarea className="input" style={{ minHeight: 120 }} maxLength={5000} placeholder="What works, what doesn't, what you'd change" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         {error && <div className="error" role="alert">{error}</div>}
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <div className="row end">
           <button type="button" className="btn ghost" disabled={busy} onClick={close}>Cancel</button>
           <button className="btn primary" disabled={busy || !changed}>{busy ? 'Saving…' : 'Save'}</button>
         </div>
