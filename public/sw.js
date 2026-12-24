@@ -5,7 +5,7 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
 self.addEventListener('push', (e) => {
   let n = {}
   try { n = e.data.json() } catch { /* still show something: Safari turns notifications off if a push shows nothing */ }
-  e.waitUntil(self.registration.showNotification(n.title || 'Dialbase', { body: n.body || '', tag: n.id, icon: '/icon-192.png', data: { url: n.url || '/' } }))
+  e.waitUntil(self.registration.showNotification(n.title || 'Dialbase', { body: n.body || '', tag: n.id, icon: '/icon-192.png?v=3', data: { url: n.url || '/' } }))
 })
 
 // Clicking one opens the right page, in the window that's already open if there is one.
