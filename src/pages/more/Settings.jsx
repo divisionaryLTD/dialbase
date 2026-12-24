@@ -16,7 +16,12 @@ export default function Settings() {
         <p className="small muted">Call hours, calling days and the TPS/CTPS check are in Compliance.</p>
         <div><Link className="btn" to="/more/compliance">Open Compliance</Link></div>
       </div>
-      <p className="caption">Organisation profile, networks, services, record fields and notifications come in a later version.</p>
+      <div className="card stack">
+        <h2 className="section-title">Notifications</h2>
+        <p className="small muted">Callback reminders and your morning summary are in Notifications.</p>
+        <div><Link className="btn" to="/more/notifications">Open Notifications</Link></div>
+      </div>
+      <p className="caption">Organisation profile, networks, services and record fields come in a later version.</p>
     </div>
   )
 }

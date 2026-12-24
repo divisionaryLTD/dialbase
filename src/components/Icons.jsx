@@ -23,4 +23,5 @@ export const IconCard = () => <svg {...P}><rect x="2" y="5" width="20" height="1
 export const IconHelp = () => <svg {...P}><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01" /></svg>
 export const IconIdea = () => <svg {...P}><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.7c.6.5.8 1.1.8 1.8h6c0-.7.2-1.3.8-1.8A6 6 0 0 0 12 3" /></svg>
 export const IconHistory = () => <svg {...P}><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" /></svg>
+export const IconBell = () => <svg {...P}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 20a2 2 0 0 0 3.4 0" /></svg>
 export const IconSparkle = () => <svg {...P}><path d="M12 3l1.8 4.9L19 10l-5.2 2.1L12 17l-1.8-4.9L5 10l5.2-2.1zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8zM5 2l.6 1.4L7 4l-1.4.6L5 6l-.6-1.4L3 4l1.4-.6z" /></svg>

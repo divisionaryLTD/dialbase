@@ -45,6 +45,11 @@ export const FEATURE_GROUPS = [
     { id: 'ext-add', name: 'Add from any page', desc: 'Adds a business from the page you\'re on, with its name, phone, postcode area and your search term filled in.' },
     { id: 'ext-bulk', name: 'Add several at once', desc: 'Lists every number on the page so you can tick the ones to add.' },
   ] },
+  { name: 'Notifications', to: '/more/notifications', features: [
+    { id: 'note-callbacks', name: 'Callback reminders', desc: 'A notification when a callback you booked is due, or up to 30 minutes before.' },
+    { id: 'note-summary', name: 'Morning summary', desc: 'How many are ready to call and which callbacks are booked, on your calling days.' },
+    { id: 'note-devices', name: 'Devices', desc: 'Turn notifications on for the Mac Dock app, a browser or your phone. They arrive even when Dialbase is closed.' },
+  ] },
   { name: 'Account', to: '/more/settings', features: [
     { id: 'acc-signin', name: 'Sign in', desc: 'Sign in with a password or an emailed link.' },
     { id: 'acc-orgs', name: 'Organisations', desc: 'Keep separate businesses apart, each with its own networks, records, calls and rules. Switch between them from the menu.' },

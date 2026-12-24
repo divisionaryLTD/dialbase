@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { api, DEMO } from './lib/api.js'
 import { DEFAULT_SETTINGS } from './lib/constants.js'
 import { IconAdmin, IconHome, IconMore } from './components/Icons.jsx'
@@ -30,6 +30,16 @@ export default function App() {
   const [toast, setToast] = useState('')
   const [error, setError] = useState('')
   const path = useLocation().pathname
+  const navigate = useNavigate()
+
+  // Clicking a notification while the app is open goes to the page it's about.
+  useEffect(() => {
+    const sw = navigator.serviceWorker
+    if (!sw) return
+    const open = (e) => { if (e.data?.type === 'open') navigate(e.data.path) }
+    sw.addEventListener('message', open)
+    return () => sw.removeEventListener('message', open)
+  }, [navigate])
 
   useEffect(() => {
     api.session().then(setSession)

@@ -41,6 +41,8 @@ Pick an outcome (keys 1–8 on desktop), add notes, then **Save & next call**. N
 
 **More**: Analytics (every postcode area by record status, with gaps; plus pipeline and today's outcomes), Compliance (call hours, calling days, TPS/CTPS rule), Settings (account), and Help & support work now. Agents & automations, Phone system, Integrations, Team & users, Templates and Billing show as coming soon.
 
+**Notifications** (More): turn them on for each device (Mac Dock app, browser or phone). Callback reminders and a morning summary arrive even when Dialbase is closed. Run `supabase/migrations/20261224200000_notifications.sql` in the SQL Editor to switch it on. Every minute the database checks what's due and calls `api/push.js`, which delivers it. The words and rules are in `notify_collect()` in that file.
+
 Without Supabase keys the app runs in **demo mode**: sample data, kept in that browser only.
 
 **Added by.** Each record saves how it was added (Manually, AI Add record, CSV import or Via extension), shown in its details and filterable on the records list. Run `supabase/migrations/20261220000000_record_source.sql` in the SQL Editor to switch it on; until then records save as before without it. Then run `supabase/migrations/20261222000000_chrome_extension_source.sql` so records added with the Chrome extension show "Via extension"; until then they save as "Manually".

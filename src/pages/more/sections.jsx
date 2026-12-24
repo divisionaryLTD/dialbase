@@ -1,6 +1,7 @@
-import { IconBot, IconCard, IconChart, IconFile, IconHelp, IconHistory, IconIdea, IconPhone, IconPlug, IconSettings, IconShield, IconUsers } from '../../components/Icons.jsx'
+import { IconBell, IconBot, IconCard, IconChart, IconFile, IconHelp, IconHistory, IconIdea, IconPhone, IconPlug, IconSettings, IconShield, IconUsers } from '../../components/Icons.jsx'
 import Analytics from './Analytics.jsx'
 import Compliance from './Compliance.jsx'
+import Notifications from './Notifications.jsx'
 import Settings from './Settings.jsx'
 import Help from './Help.jsx'
 import Features from './Features.jsx'
@@ -22,8 +23,10 @@ export const SECTIONS = [
     desc: 'Users, roles and permissions for this organisation' },
   { id: 'templates', name: 'Templates', icon: <IconFile />,
     desc: 'Call scripts, SMS and email templates' },
+  { id: 'notifications', name: 'Notifications', icon: <IconBell />, Page: Notifications,
+    desc: 'Callback reminders and a morning summary, sent to your Mac or phone' },
   { id: 'settings', name: 'Settings', icon: <IconSettings />, Page: Settings,
-    desc: 'Organisation profile, networks, services, record fields, notifications' },
+    desc: 'Organisation profile, networks, services, record fields' },
   { id: 'billing', name: 'Billing', icon: <IconCard />,
     desc: 'Plan, usage (minutes, messages, numbers), invoices' },
   { id: 'features', name: 'Features', icon: <IconIdea />, Page: Features,

@@ -4,6 +4,16 @@
 export const CHANGELOG = [
   {
     date: '2026-12-24',
+    title: 'Notifications',
+    changes: [
+      { type: 'new', text: 'Notifications in More: turn them on for the Mac Dock app, a browser or your phone. They arrive even when Dialbase is closed.' },
+      { type: 'new', text: 'A reminder before each callback you book. Click it to open the record.' },
+      { type: 'new', text: 'A morning summary of your calls, on your calling days.' },
+      { type: 'improved', text: 'The colour D icon now shows when you add Dialbase to the Dock or a home screen.' },
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: 'Full-width layout',
     changes: [
       { type: 'improved', text: 'On a computer, every page now uses the full width of the screen.' },
