@@ -37,14 +37,14 @@ export default function ClaudeBox({ request, ready, chats, onSent }) {
         </div>
       )}
       {error && <div className="error" role="alert">{error}</div>}
-      {!open ? <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}>{chats.length ? 'Start another chat' : 'Send to Claude'}</button>
-        : !ready ? <p className="small muted" style={{ margin: 0 }}>Not set up yet. Follow docs/claude-chats.md in the Endometer repo, then redeploy and reload this page.</p> : (
+      {!open ? <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}>{chats.length ? 'Start another chat' : 'Send to Claude'}</button>
+        : !ready ? <p className="small muted">Not set up yet. Follow docs/claude-chats.md in the Dialbase repo, then redeploy and reload this page.</p> : (
           <form className="stack" style={{ gap: 8 }} onSubmit={send}>
             <label className="field"><span>Message to Claude (optional)</span>
               <textarea className="input" autoFocus maxLength={5000} disabled={busy} placeholder="Anything to add? Claude also gets the request and its details."
                 value={message} onChange={(e) => setMessage(e.target.value)} /></label>
-            <div className="row wrap between">
-              <span className="small muted">Starts a new Claude Code chat, using your Claude plan.</span>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <span className="caption">Starts a new Claude Code chat, using your Claude plan.</span>
               <span className="row" style={{ gap: 4, marginLeft: 'auto' }}>
                 <button type="button" className="btn ghost sm" disabled={busy} onClick={() => { setOpen(false); setError('') }}>Cancel</button>
                 <button className="btn primary sm" disabled={busy}>{busy ? 'Starting…' : 'Send'}</button>
