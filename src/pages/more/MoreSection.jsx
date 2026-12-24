@@ -5,6 +5,7 @@ import ComingSoon from '../../components/ComingSoon.jsx'
 
 export default function MoreSection() {
   const { section } = useParams()
+  if (section === 'feature-requests') return <Navigate to="/more/features?view=requests" replace />
   const s = SECTIONS.find((x) => x.id === section)
   if (!s) return <Navigate to="/more" replace />
   return (

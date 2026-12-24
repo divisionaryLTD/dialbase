@@ -47,13 +47,15 @@ async function allRows(query) {
   }
 }
 
-// Feature requests need their own table. Say so plainly if it hasn't been added in Supabase yet.
-function checkFeatures(res) {
+// Features and requests have their own tables. Say so plainly if one hasn't been added in Supabase yet.
+function checkFeatures(res, what = 'Feature requests aren\'t', file = '20261223000000_feature_requests.sql') {
   if (res.error && (['42P01', 'PGRST205'].includes(res.error.code))) {
-    throw new Error('Feature requests aren\'t switched on yet. Run supabase/migrations/20261223000000_feature_requests.sql in Supabase, then reload this page.')
+    throw new Error(`${what} switched on yet. Run supabase/migrations/${file} in Supabase, then reload this page.`)
   }
   return check(res)
 }
+
+const checkFeedback = (res) => checkFeatures(res, 'Ratings and notes aren\'t', '20261223010000_feature_feedback.sql')
 
 // Inserts records with their source (manual / ai_add / csv_import). If the source column
 // hasn't been added in Supabase yet (migration 20261220000000_record_source.sql), it saves without it.
@@ -246,6 +248,10 @@ const remote = {
   async addFeature(f) { return checkFeatures(await supabase.from('feature_requests').insert({ title: f.title, details: f.details, org_id: needOrg() }).select().single()) },
   async updateFeature(id, patch) { checkFeatures(await supabase.from('feature_requests').update(patch).eq('id', id)) },
   async deleteFeature(id) { checkFeatures(await supabase.from('feature_requests').delete().eq('id', id)) },
+
+  // your own ratings and notes on Dialbase's features
+  async listFeedback() { return checkFeedback(await supabase.from('feature_feedback').select('feature_id, rating, notes')) },
+  async saveFeedback(feature_id, { rating, notes }) { checkFeedback(await supabase.from('feature_feedback').upsert({ feature_id, rating, notes }, { onConflict: 'user_id,feature_id' })) },
 
   // settings
   async getSettings() {
@@ -450,6 +456,8 @@ const local = {
   },
   async updateFeature(id, patch) { Object.assign(db().features.find((x) => x.id === id), patch); commit() },
   async deleteFeature(id) { mem.features = db().features.filter((x) => x.id !== id); commit() },
+  async listFeedback() { return later(Object.entries(db().feedback || {}).map(([feature_id, v]) => ({ feature_id, ...v }))) },
+  async saveFeedback(feature_id, v) { (db().feedback ||= {})[feature_id] = v; commit() },
   async getSettings() { return later(db().settings[needOrg()] || DEFAULT_SETTINGS) },
   async saveSettings(s) { mem.settings[needOrg()] = { ...s }; commit() },
 }

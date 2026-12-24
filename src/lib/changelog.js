@@ -1,5 +1,15 @@
 // Every change to the app gets an entry here, newest first. Shown in More → Changelog.
+// New features also go in features.js.
 export const CHANGELOG = [
+  {
+    date: '2026-12-23',
+    title: 'Features list with ratings and notes',
+    changes: [
+      'Feature requests is now called Features, with two tabs: Features and Feature requests.',
+      'Features lists everything Dialbase does. Click one to rate it from 0 to 5 stars and add notes.',
+      'Filter by section or by what you haven\'t rated, and order by lowest or highest rated.',
+    ],
+  },
   {
     date: '2026-12-23',
     title: 'Feature requests',
