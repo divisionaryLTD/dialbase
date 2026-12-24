@@ -331,3 +331,13 @@ tbody tr:hover { background: var(--surface-muted); }
 .rate .zero-star { width: 36px; height: 36px; margin: 4px; border: 1px solid var(--border-strong); font: inherit; font-weight: 600; color: var(--ink-muted); }
 .rate .zero-star.on { background: var(--primary-tint); border-color: var(--primary-tint); color: var(--primary-ink); }
 @media (max-width: 480px) { .rate button { width: 38px; } }
+
+/* ---------- changelog ---------- */
+.changelog-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.changelog-list li { display: flex; gap: 10px; align-items: flex-start; }
+.changelog-list .badge, .changelog-list .cl-spacer { flex: 0 0 72px; justify-content: center; margin-top: 1px; }
+.badge.cl-new { background: var(--primary-tint); color: var(--primary-ink); }
+.badge.cl-improved { background: var(--success-tint); color: var(--success-ink); }
+.badge.cl-fixed { background: var(--warning-tint); color: var(--warning-ink); }
+.badge.cl-removed { background: var(--surface-subtle); color: var(--ink-muted); }
+.badge.cl-latest { background: var(--primary-tint); color: var(--primary-ink); }
